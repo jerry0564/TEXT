@@ -1,0 +1,2642 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="持股總覽" />
+  <title>持股總覽 - 台美股雙市場管理系統</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F4F5F7;
+      color: #111827;
+      margin: 0;
+      padding: 0;
+      overscroll-behavior-y: none;
+    }
+    input, select, textarea {
+      font-size: 16px !important;
+    }
+    .text-gain { color: #DC2626; }
+    .text-loss { color: #059669; }
+    .bg-gain-soft { background-color: #FEF2F2; color: #DC2626; }
+    .bg-loss-soft { background-color: #ECFDF5; color: #059669; }
+
+    .app-card {
+      background: #FFFFFF;
+      border-radius: 18px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02);
+      border: 1px solid rgba(226, 232, 240, 0.85);
+    }
+    .pb-safe-nav {
+      padding-bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+    }
+    .bottom-nav {
+      padding-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    @keyframes slideUp {
+      from { transform: translateY(100%); }
+      to { transform: translateY(0); }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="pb-safe-nav select-none">
+
+  <div class="max-w-md mx-auto min-h-screen flex flex-col">
+
+    <!-- ==================== 分頁 2：持股總覽（預設首頁） ==================== -->
+    <main id="view-holdings" class="px-4 pt-4 space-y-3.5">
+      <div class="flex items-center justify-between pt-1">
+        <h1 class="text-[22px] font-extrabold tracking-tight text-slate-900">持股總覽</h1>
+        <span id="badge-status" class="px-3 py-1 rounded-full text-xs font-semibold bg-amber-100/90 text-amber-800">
+          即時帳本
+        </span>
+      </div>
+
+      <!-- 總市值主卡片（右上角：全部 / 台股 / 美股 / 基金） -->
+      <section class="app-card p-4">
+        <div class="flex items-center justify-between gap-2">
+          <span id="hero-title-label" class="text-xs font-semibold text-slate-500">總市值（目前持有部位）</span>
+          <div class="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200/70">
+            <button id="top-mkt-ALL" onclick="setMarketFilter('ALL')" class="px-2.5 py-1 rounded-md text-[11px] font-bold bg-white text-slate-900 shadow-xs transition">
+              全部
+            </button>
+            <button id="top-mkt-TW" onclick="setMarketFilter('TW')" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-500 transition">
+              台股
+            </button>
+            <button id="top-mkt-US" onclick="setMarketFilter('US')" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-500 transition">
+              美股
+            </button>
+            <button id="top-mkt-FUND" onclick="setMarketFilter('FUND')" class="px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-500 transition">
+              基金
+            </button>
+          </div>
+        </div>
+
+        <div id="hero-total-value" class="mt-2 text-[28px] leading-tight font-extrabold tracking-tight text-slate-900 tabular-nums">
+          NT$0
+        </div>
+
+        <div id="hero-unrealized-line" class="mt-1 text-sm font-bold tabular-nums text-gain">
+          未實現 +NT$0 (+0.00%)
+        </div>
+
+        <!-- 點選「美股」時在下方以精簡單行顯示折合台幣總額（包含特斯拉台幣市值）與台幣未實現損益 -->
+        <div id="hero-us-twd-box" class="hidden mt-3 pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 text-xs tabular-nums">
+          <div class="text-slate-600">
+            <span class="font-semibold text-slate-500 mr-1.5">折合台幣（含特斯拉）</span>
+            <span id="hero-us-twd-val" class="font-extrabold text-slate-900 text-sm">NT$0</span>
+          </div>
+          <div id="hero-us-twd-profit" class="font-bold text-gain">
+            未實現 +NT$0 (+0.00%)
+          </div>
+        </div>
+
+        <!-- 台美股與基金比例條 -->
+        <div class="mt-4">
+          <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden flex">
+            <div id="bar-tw-ratio" class="h-full bg-[#1E40AF] transition-all duration-300" style="width: 33%"></div>
+            <div id="bar-us-ratio" class="h-full bg-[#60A5FA] transition-all duration-300" style="width: 34%"></div>
+            <div id="bar-fund-ratio" class="h-full bg-[#A855F7] transition-all duration-300" style="width: 33%"></div>
+          </div>
+          <div class="flex justify-between items-center mt-1.5 text-[11px] font-medium text-slate-500 tabular-nums">
+            <span id="label-tw-ratio">台股 0.0%</span>
+            <span id="label-us-ratio">美股 0.0%</span>
+            <span id="label-fund-ratio">基金 0.0%</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- 篩選膠囊與更新報價列 -->
+      <section class="pt-0.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <button id="filter-ALL" onclick="setMarketFilter('ALL')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold border border-[#1E40AF] bg-blue-50/70 text-[#1E40AF] transition">
+              全部
+            </button>
+            <button id="filter-TW" onclick="setMarketFilter('TW')" class="px-3.5 py-1.5 rounded-full text-xs font-medium border border-slate-200 bg-white text-slate-600 transition">
+              台股
+            </button>
+            <button id="filter-US" onclick="setMarketFilter('US')" class="px-3.5 py-1.5 rounded-full text-xs font-medium border border-slate-200 bg-white text-slate-600 transition">
+              美股
+            </button>
+            <button id="filter-FUND" onclick="setMarketFilter('FUND')" class="px-3.5 py-1.5 rounded-full text-xs font-medium border border-slate-200 bg-white text-slate-600 transition">
+              基金
+            </button>
+          </div>
+          <button id="btn-refresh-quotes" onclick="refreshQuotes()" class="text-xs font-semibold text-[#1D4ED8] active:opacity-60 flex items-center gap-1 py-1.5 px-2.5 rounded-full bg-blue-50/80 border border-blue-200/70 shrink-0">
+            <span id="refresh-icon">↻ 更新報價</span>
+          </button>
+        </div>
+        <div id="quote-timestamp" class="mt-2 text-[11px] text-slate-400">
+          報價時間 12/02 22:55・點擊任一卡片可修改現價或買賣
+        </div>
+      </section>
+
+      <!-- 個股 / 基金持倉卡片列表 -->
+      <section id="holdings-list" class="space-y-2.5 pb-4">
+        <!-- 由 JS 動態渲染 -->
+      </section>
+    </main>
+
+    <!-- ==================== 分頁 1：損益試算器 ==================== -->
+    <main id="view-calc" class="hidden px-4 pt-4 space-y-3.5">
+      <div class="flex items-center justify-between pt-1">
+        <h1 class="text-[22px] font-extrabold tracking-tight text-slate-900">買賣損益試算</h1>
+        <span class="text-xs text-slate-500">預扣券商稅費</span>
+      </div>
+
+      <div class="app-card p-1.5 flex gap-1.5">
+        <button id="calc-mkt-TW" onclick="setCalcMarket('TW')" class="flex-1 py-2 rounded-xl text-xs font-bold bg-[#1E40AF] text-white transition">
+          🇹🇼 台股 (TWD)
+        </button>
+        <button id="calc-mkt-US" onclick="setCalcMarket('US')" class="flex-1 py-2 rounded-xl text-xs font-semibold text-slate-600 transition">
+          🇺🇸 美股 (USD / 複委託)
+        </button>
+      </div>
+
+      <div class="app-card p-4 space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">股票代號</label>
+            <input type="text" id="c-symbol" placeholder="如 2330 / AAPL" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-semibold focus:outline-none focus:border-blue-600" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">股票名稱</label>
+            <input type="text" id="c-name" placeholder="如 台積電" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-blue-600" />
+          </div>
+        </div>
+
+        <div id="c-tw-options" class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">證券類別 (證交稅)</label>
+            <select id="c-tw-type" onchange="runCalculator()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-medium">
+              <option value="STOCK">一般股票 (0.3%)</option>
+              <option value="ETF">ETF 指數基金 (0.1%)</option>
+              <option value="DAY">當沖交易 (0.15%)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">策略標籤</label>
+            <input type="text" id="c-tag" placeholder="波段 / 存股" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+          </div>
+        </div>
+
+        <div id="c-us-options" class="hidden grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">交割帳戶幣別</label>
+            <select id="c-us-settle" onchange="runCalculator()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-medium">
+              <option value="USD">USD 美金交易</option>
+              <option value="TWD">TWD 台幣複委託</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">建倉參考匯率</label>
+            <input type="number" step="0.001" id="c-us-fx" oninput="runCalculator()" value="32.966" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm tabular-nums" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">買入單價</label>
+            <input type="number" step="any" id="c-buy" oninput="runCalculator()" placeholder="0.00" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold tabular-nums focus:outline-none focus:border-blue-600" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">賣出/現價</label>
+            <input type="number" step="any" id="c-sell" oninput="runCalculator()" placeholder="0.00" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold tabular-nums focus:outline-none focus:border-blue-600" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-500 mb-1">交易股數</label>
+            <input type="number" step="any" id="c-shares" oninput="runCalculator()" value="1000" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold tabular-nums focus:outline-none focus:border-blue-600" />
+          </div>
+        </div>
+      </div>
+
+      <div class="app-card p-4 space-y-3">
+        <div class="flex justify-between items-center">
+          <span class="text-xs font-semibold text-slate-500">預估淨損益（已扣買賣稅費）</span>
+          <span class="text-xs text-slate-500">保本價：<strong id="c-res-be" class="text-slate-900 tabular-nums">-</strong></span>
+        </div>
+
+        <div class="flex items-baseline gap-2.5">
+          <span id="c-res-profit" class="text-2xl font-extrabold tabular-nums text-slate-900">NT$0</span>
+          <span id="c-res-roi" class="text-xs font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 tabular-nums">0.00%</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-xs text-slate-500 tabular-nums">
+          <div>買入總成本：<span id="c-res-cost" class="font-semibold text-slate-800">0</span></div>
+          <div>預估賣出實拿：<span id="c-res-proceeds" class="font-semibold text-slate-800">0</span></div>
+          <div>買入手續費：<span id="c-res-bfee" class="font-semibold text-slate-800">0</span></div>
+          <div>賣出手續費+稅：<span id="c-res-scost" class="font-semibold text-slate-800">0</span></div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 pt-2">
+          <button onclick="addFromCalcToHoldings()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
+            ＋ 加入持有中庫存
+          </button>
+          <button onclick="addFromCalcToRealized()" class="py-2.5 rounded-xl bg-[#1E40AF] text-white text-xs font-bold shadow-xs transition">
+            ✓ 記為已實現平倉
+          </button>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== 分頁 3：交易紀錄 ==================== -->
+    <main id="view-records" class="hidden px-4 pt-4 space-y-3.5">
+      <div class="flex items-center justify-between gap-2 pt-1">
+        <h1 class="text-[22px] font-extrabold tracking-tight text-slate-900">交易明細紀錄</h1>
+        <div class="flex items-center gap-1.5">
+          <span id="realized-total-badge" class="text-[11px] font-bold px-2 py-1 rounded-full bg-gain-soft tabular-nums">
+            已實現 +NT$34,129
+          </span>
+          <button onclick="openAddTradeModal()" class="px-3 py-1.5 rounded-xl bg-[#1E40AF] text-white text-xs font-bold shadow-xs active:scale-95 transition">
+            ＋ 新增交易
+          </button>
+        </div>
+      </div>
+
+      <div class="flex gap-2">
+        <button id="rec-tab-REALIZED" onclick="setRecordFilter('REALIZED')" class="px-4 py-1.5 rounded-full text-xs font-semibold border border-[#1E40AF] bg-blue-50/70 text-[#1E40AF]">
+          已實現平倉 (<span id="count-realized">0</span>)
+        </button>
+        <button id="rec-tab-HOLDING" onclick="setRecordFilter('HOLDING')" class="px-4 py-1.5 rounded-full text-xs font-medium border border-slate-200 bg-white text-slate-600">
+          持有中建倉 (<span id="count-holding">0</span>)
+        </button>
+      </div>
+
+      <div id="records-container" class="space-y-2.5 pb-4">
+        <!-- 動態渲染交易明細 -->
+      </div>
+    </main>
+
+    <!-- ==================== 分頁 4：統計分析 ==================== -->
+    <main id="view-stats" class="hidden px-4 pt-4 space-y-3.5">
+      <div class="flex items-center justify-between pt-1">
+        <h1 class="text-[22px] font-extrabold tracking-tight text-slate-900">投資組合統計</h1>
+        <span class="text-xs text-slate-400">全帳戶台幣換算</span>
+      </div>
+
+      <div class="app-card p-4 space-y-3">
+        <div class="text-xs font-medium text-slate-500">投資組合累計總損益（已實現 + 未實現）</div>
+        <div id="stat-grand-profit" class="text-[28px] font-extrabold tabular-nums text-gain">+NT$0</div>
+        <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100">
+          <div>
+            <div class="text-[11px] text-slate-400">已實現淨利 (TWD)</div>
+            <div id="stat-realized" class="text-base font-bold tabular-nums text-gain mt-0.5">+NT$0</div>
+          </div>
+          <div>
+            <div class="text-[11px] text-slate-400">未實現損益 (TWD)</div>
+            <div id="stat-unrealized" class="text-base font-bold tabular-nums mt-0.5">+NT$0</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="app-card p-4 space-y-2.5">
+        <h2 class="text-xs font-bold text-slate-700">雙市場、基金與交割帳戶損益明細</h2>
+        <div class="flex justify-between items-center text-xs py-1.5 border-b border-slate-100">
+          <span class="text-slate-600">🇹🇼 台股帳戶（含稅費預扣）</span>
+          <span id="stat-tw-total" class="font-bold tabular-nums">+NT$0</span>
+        </div>
+        <div class="flex justify-between items-center text-xs py-1.5 border-b border-slate-100">
+          <span class="text-slate-600">🇺🇸 美股 — 美金帳戶 (USD)</span>
+          <span id="stat-us-usd-total" class="font-bold tabular-nums">US$0.00</span>
+        </div>
+        <div class="flex justify-between items-center text-xs py-1.5 border-b border-slate-100">
+          <span class="text-slate-600">🇺🇸 美股 — 特斯拉台幣複委託</span>
+          <span id="stat-us-twd-total" class="font-bold tabular-nums">+NT$0</span>
+        </div>
+        <div class="flex justify-between items-center text-xs py-1.5">
+          <span class="text-slate-600">💼 境外美元基金 (FLZ60 / 019002)</span>
+          <span id="stat-fund-total" class="font-bold tabular-nums">US$0.00</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
+        <div class="app-card p-4">
+          <div class="text-[11px] text-slate-500">已實現交易勝率</div>
+          <div id="stat-win-rate" class="text-xl font-extrabold text-slate-900 mt-1 tabular-nums">100%</div>
+          <div id="stat-win-sub" class="text-[11px] text-slate-400 mt-0.5">4 勝 0 敗</div>
+        </div>
+        <div class="app-card p-4">
+          <div class="text-[11px] text-slate-500">目前持股總成本</div>
+          <div id="stat-total-cost" class="text-xl font-extrabold text-slate-900 mt-1 tabular-nums">NT$0</div>
+          <div id="stat-holdings-count" class="text-[11px] text-slate-400 mt-0.5">10 檔持倉</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- ==================== 分頁 5：系統設定與備份 ==================== -->
+    <main id="view-settings" class="hidden px-4 pt-4 space-y-3.5">
+      <div class="flex items-center justify-between pt-1">
+        <h1 class="text-[22px] font-extrabold tracking-tight text-slate-900">參數與備份設定</h1>
+      </div>
+
+      <div class="app-card p-4 space-y-3">
+        <h2 class="text-xs font-bold text-slate-700">券商費率與匯率參數</h2>
+        <div>
+          <label class="block text-[11px] text-slate-500 mb-1">即時美元匯率 (USD / TWD)</label>
+          <input type="number" step="0.001" id="set-fx" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold tabular-nums" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] text-slate-500 mb-1">台股手續費折數 (1=全額)</label>
+            <input type="number" step="0.01" id="set-tw-disc" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-500 mb-1">台股最低手續費 (元)</label>
+            <input type="number" id="set-tw-min" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold tabular-nums" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-500 mb-1">美股單筆手續費 (USD，海外券商填 0)</label>
+          <input type="number" step="0.01" id="set-us-fee" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-sm font-bold tabular-nums" />
+        </div>
+        <button onclick="saveAppSettings()" class="w-full py-2.5 rounded-xl bg-[#1E40AF] text-white text-xs font-bold shadow-xs">
+          儲存參數並重新計算全表
+        </button>
+      </div>
+
+      <div class="app-card p-4 space-y-2.5">
+        <h2 class="text-xs font-bold text-slate-700">雲端硬碟 / 本機資料備份</h2>
+        <p class="text-[11px] text-slate-500 leading-relaxed">
+          所有修改皆自動儲存於手機瀏覽器中。建議定期匯出 JSON 備份檔儲存至你的 Google 雲端硬碟。
+        </p>
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button onclick="exportBackupJSON()" class="py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700">
+            📤 匯出備份 (JSON)
+          </button>
+          <label class="py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 text-center cursor-pointer">
+            📥 匯入還原備份
+            <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden" />
+          </label>
+        </div>
+        <button onclick="exportBackupCSV()" class="w-full py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600">
+          📊 匯出 Excel / CSV 報表
+        </button>
+      </div>
+
+      <div class="app-card p-4">
+        <button onclick="confirmResetDefault()" class="w-full py-2.5 rounded-xl bg-red-50 text-red-600 text-xs font-bold">
+          ↺ 重置還原為初始真實帳本資料
+        </button>
+      </div>
+    </main>
+
+    <!-- ==================== 底部固定 5 分頁導覽列 ==================== -->
+    <nav class="bottom-nav fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-slate-200/90 z-40">
+      <div class="max-w-md mx-auto grid grid-cols-5 h-[62px]">
+        <button onclick="switchMainTab('calc')" id="nav-calc" class="flex flex-col items-center justify-center gap-0.5 text-slate-400 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <rect x="4" y="3" width="16" height="18" rx="2.5"></rect>
+            <line x1="8" y1="7" x2="16" y2="7"></line>
+            <line x1="8" y1="11" x2="10" y2="11"></line>
+            <line x1="14" y1="11" x2="16" y2="11"></line>
+            <line x1="8" y1="15" x2="10" y2="15"></line>
+            <line x1="14" y1="15" x2="16" y2="15"></line>
+          </svg>
+          <span class="text-[10px] font-semibold">試算</span>
+        </button>
+
+        <button onclick="switchMainTab('holdings')" id="nav-holdings" class="flex flex-col items-center justify-center gap-0.5 text-[#1D4ED8] transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 3v9l6.36 3.64"></path>
+          </svg>
+          <span class="text-[10px] font-bold">持股</span>
+        </button>
+
+        <button onclick="switchMainTab('records')" id="nav-records" class="flex flex-col items-center justify-center gap-0.5 text-slate-400 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <line x1="8" y1="6" x2="20" y2="6"></line>
+            <line x1="8" y1="12" x2="20" y2="12"></line>
+            <line x1="8" y1="18" x2="20" y2="18"></line>
+            <circle cx="4" cy="6" r="1" fill="currentColor"></circle>
+            <circle cx="4" cy="12" r="1" fill="currentColor"></circle>
+            <circle cx="4" cy="18" r="1" fill="currentColor"></circle>
+          </svg>
+          <span class="text-[10px] font-semibold">紀錄</span>
+        </button>
+
+        <button onclick="switchMainTab('stats')" id="nav-stats" class="flex flex-col items-center justify-center gap-0.5 text-slate-400 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <line x1="4" y1="20" x2="20" y2="20"></line>
+            <rect x="6" y="10" width="3" height="10" rx="1"></rect>
+            <rect x="11" y="5" width="3" height="15" rx="1"></rect>
+            <rect x="16" y="13" width="3" height="7" rx="1"></rect>
+          </svg>
+          <span class="text-[10px] font-semibold">統計</span>
+        </button>
+
+        <button onclick="switchMainTab('settings')" id="nav-settings" class="flex flex-col items-center justify-center gap-0.5 text-slate-400 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+          <span class="text-[10px] font-semibold">設定</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ==================== 底部操作抽屜（點擊個股/基金卡片彈出） ==================== -->
+  <div id="stock-modal" class="hidden fixed inset-0 bg-black/45 z-50 flex items-end justify-center" onclick="if(event.target===this) closeStockModal()">
+    <div class="bg-white w-full max-w-md rounded-t-3xl p-5 pb-8 space-y-4 animate-slide-up shadow-2xl">
+      <div class="w-10 h-1 bg-slate-200 rounded-full mx-auto -mt-1"></div>
+      <div class="flex justify-between items-start">
+        <div>
+          <div class="flex items-center gap-2">
+            <h3 id="modal-title" class="text-lg font-extrabold text-slate-900">南亞科 2408</h3>
+            <span id="modal-badge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-blue-50 text-blue-700">台股</span>
+          </div>
+          <p id="modal-sub" class="text-xs text-slate-500 mt-0.5">目前持有 150 股 ・ 均價 369.34</p>
+        </div>
+        <button onclick="closeStockModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-sm font-bold">✕</button>
+      </div>
+
+      <div class="grid grid-cols-3 bg-slate-100 p-1 rounded-xl text-xs font-semibold">
+        <button id="m-tab-price" onclick="setModalAction('PRICE')" class="py-1.5 rounded-lg bg-white text-slate-900 shadow-xs">更新現價</button>
+        <button id="m-tab-buy" onclick="setModalAction('BUY')" class="py-1.5 rounded-lg text-slate-500">加碼買入</button>
+        <button id="m-tab-sell" onclick="setModalAction('SELL')" class="py-1.5 rounded-lg text-slate-500">賣出平倉</button>
+      </div>
+
+      <div id="m-panel-price" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">輸入最新市價 / 淨值 (<span id="m-price-unit">TWD</span>)</label>
+          <input type="number" step="any" id="m-new-price" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3.5 py-2.5 text-lg font-extrabold tabular-nums focus:outline-none focus:border-blue-600" />
+        </div>
+        <button onclick="submitUpdatePrice()" class="w-full py-3 rounded-xl bg-[#1E40AF] text-white text-sm font-bold shadow-xs">
+          確認更新報價
+        </button>
+      </div>
+
+      <div id="m-panel-buy" class="hidden space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">加碼單價 (<span id="m-buy-unit">TWD</span>)</label>
+            <input type="number" step="any" id="m-buy-price" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-base font-bold tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">加碼股數 / 單位</label>
+            <input type="number" step="any" id="m-buy-shares" placeholder="100" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-base font-bold tabular-nums" />
+          </div>
+        </div>
+        <button onclick="submitAddBuy()" class="w-full py-3 rounded-xl bg-[#DC2626] text-white text-sm font-bold shadow-xs">
+          確認加碼買入（重算均價）
+        </button>
+      </div>
+
+      <div id="m-panel-sell" class="hidden space-y-3">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">賣出成交價 (<span id="m-sell-unit">TWD</span>)</label>
+            <input type="number" step="any" id="m-sell-price" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-base font-bold tabular-nums" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">賣出股數 / 單位</label>
+            <input type="number" step="any" id="m-sell-shares" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-3 py-2 text-base font-bold tabular-nums" />
+          </div>
+        </div>
+        <button onclick="submitSellPosition()" class="w-full py-3 rounded-xl bg-[#059669] text-white text-sm font-bold shadow-xs">
+          確認賣出並轉入已實現損益
+        </button>
+      </div>
+
+      <!-- 刪除目前持倉按鈕（兩段式確認，避免誤觸） -->
+      <div class="pt-2 border-t border-slate-100">
+        <button id="btn-delete-holding" onclick="handleDeleteHoldingClick()" class="w-full py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold transition">
+          🗑 刪除此筆持倉
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 底部抽屜（點擊已實現交易紀錄卡片彈出：查看/刪除紀錄） ==================== -->
+  <div id="record-modal" class="hidden fixed inset-0 bg-black/45 z-50 flex items-end justify-center" onclick="if(event.target===this) closeRecordModal()">
+    <div class="bg-white w-full max-w-md rounded-t-3xl p-5 pb-8 space-y-4 animate-slide-up shadow-2xl">
+      <div class="w-10 h-1 bg-slate-200 rounded-full mx-auto -mt-1"></div>
+      <div class="flex justify-between items-start">
+        <div>
+          <div class="flex items-center gap-2">
+            <h3 id="rec-modal-title" class="text-lg font-extrabold text-slate-900">南亞科 2408</h3>
+            <span id="rec-modal-badge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">已實現平倉</span>
+          </div>
+          <p id="rec-modal-sub" class="text-xs text-slate-500 mt-0.5">2026/10/19 ・ 50股</p>
+        </div>
+        <button onclick="closeRecordModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center text-sm font-bold">✕</button>
+      </div>
+
+      <div id="rec-modal-detail" class="bg-slate-50 rounded-2xl p-3.5 text-xs text-slate-600 space-y-1.5 tabular-nums">
+        <!-- 由 JS 填入明細 -->
+      </div>
+
+      <button id="btn-delete-record" onclick="handleDeleteRecordClick()" class="w-full py-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-sm font-bold transition">
+        🗑 刪除此筆交易紀錄
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 新增交易彈出表單 ==================== -->
+  <div id="add-trade-modal" class="hidden fixed inset-0 bg-black/45 z-50 flex items-end sm:items-center justify-center" onclick="if(event.target===this) closeAddTradeModal()">
+    <div class="bg-[#FAF9F6] w-full max-w-md max-h-[92vh] overflow-y-auto rounded-t-3xl sm:rounded-3xl p-5 pb-8 space-y-4 animate-slide-up shadow-2xl border border-stone-200">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-extrabold text-stone-900">新增交易</h2>
+        <button onclick="closeAddTradeModal()" class="px-3.5 py-1.5 rounded-xl bg-stone-200/80 hover:bg-stone-300/80 text-stone-700 text-xs font-bold transition">
+          關閉
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2.5">
+        <div class="inline-flex bg-stone-200/70 p-1 rounded-xl">
+          <button id="at-side-BUY" onclick="setAddTradeSide('BUY')" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-white text-stone-900 shadow-xs transition">
+            買進
+          </button>
+          <button id="at-side-SELL" onclick="setAddTradeSide('SELL')" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-stone-500 transition">
+            賣出
+          </button>
+        </div>
+
+        <div class="inline-flex bg-stone-200/70 p-1 rounded-xl">
+          <button id="at-mkt-TW" onclick="setAddTradeMarket('TW')" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-white text-stone-900 shadow-xs transition">
+            台股
+          </button>
+          <button id="at-mkt-US" onclick="setAddTradeMarket('US')" class="px-4 py-1.5 rounded-lg text-xs font-semibold text-stone-500 transition">
+            美股
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2.5">
+        <div>
+          <label class="block text-xs font-semibold text-stone-700 mb-1">代號</label>
+          <input type="text" id="at-symbol" oninput="calcAddTradePreview()" placeholder="2330 / FLZ60" class="w-full bg-white border border-stone-200 rounded-xl px-3 py-2 text-sm font-semibold text-stone-900 focus:outline-none focus:border-blue-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-700 mb-1">名稱</label>
+          <input type="text" id="at-name" placeholder="股票/基金名稱" class="w-full bg-white border border-stone-200 rounded-xl px-3 py-2 text-sm text-stone-900 focus:outline-none focus:border-blue-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-700 mb-1">交易日期</label>
+          <input type="date" id="at-date" class="w-full bg-white border border-stone-200 rounded-xl px-2.5 py-2 text-xs font-medium text-stone-900 focus:outline-none focus:border-blue-600" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-stone-700 mb-1">股數 / 單位</label>
+        <input type="number" step="any" id="at-shares" oninput="calcAddTradePreview()" placeholder="0" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm font-bold tabular-nums text-stone-900 focus:outline-none focus:border-blue-600" />
+      </div>
+
+      <div id="at-tw-cat-row" class="flex flex-wrap gap-2">
+        <button type="button" id="at-cat-STOCK" onclick="setAddTradeCategory('STOCK')" class="px-3.5 py-1.5 rounded-full text-xs font-bold border-2 border-[#1E40AF] bg-white text-[#1E40AF] transition">
+          一般股票
+        </button>
+        <button type="button" id="at-cat-ETF" onclick="setAddTradeCategory('ETF')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold border border-stone-200 bg-white text-stone-600 transition">
+          股票型 ETF
+        </button>
+        <button type="button" id="at-cat-BOND_ETF" onclick="setAddTradeCategory('BOND_ETF')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold border border-stone-200 bg-white text-stone-600 transition">
+          債券 ETF
+        </button>
+        <button type="button" id="at-cat-DAY" onclick="setAddTradeCategory('DAY')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold border border-stone-200 bg-white text-stone-600 transition">
+          現股當沖
+        </button>
+      </div>
+
+      <div id="at-us-cat-row" class="hidden space-y-2">
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="at-usmode-USD_STOCK" onclick="setAddTradeUsMode('USD_STOCK')" class="px-3.5 py-1.5 rounded-full text-xs font-bold border-2 border-[#1E40AF] bg-white text-[#1E40AF] transition">
+            USD 美金交易
+          </button>
+          <button type="button" id="at-usmode-TWD_SUB" onclick="setAddTradeUsMode('TWD_SUB')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold border border-stone-200 bg-white text-stone-600 transition">
+            TWD 台幣複委託
+          </button>
+          <button type="button" id="at-usmode-USD_FUND" onclick="setAddTradeUsMode('USD_FUND')" class="px-3.5 py-1.5 rounded-full text-xs font-semibold border border-stone-200 bg-white text-stone-600 transition">
+            USD 境外基金
+          </button>
+        </div>
+        <div id="at-us-fx-wrap" class="hidden">
+          <label class="block text-[11px] font-semibold text-stone-600 mb-1">交割匯率 (USD / TWD)</label>
+          <input type="number" step="0.001" id="at-fx" oninput="calcAddTradePreview()" value="32.966" class="w-full bg-white border border-stone-200 rounded-xl px-3 py-1.5 text-sm font-semibold tabular-nums" />
+        </div>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <span class="text-xs font-bold text-stone-800">金額輸入方式</span>
+          <div class="inline-flex bg-stone-200/70 p-0.5 rounded-xl">
+            <button type="button" id="at-mode-PRICE" onclick="setAddTradeInputMode('PRICE')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-stone-900 shadow-xs transition">
+              輸入單價，自動算費稅
+            </button>
+            <button type="button" id="at-mode-TOTAL" onclick="setAddTradeInputMode('TOTAL')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-500 transition">
+              直接輸入交割金額
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2.5">
+        <div>
+          <label id="at-price-label" class="block text-xs font-semibold text-stone-700 mb-1">成交單價 (NT$)</label>
+          <input type="number" step="any" id="at-price" oninput="calcAddTradePreview()" placeholder="0.00" class="w-full bg-white border border-stone-200 rounded-xl px-3 py-2 text-sm font-bold tabular-nums text-stone-900 focus:outline-none focus:border-blue-600" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-stone-700 mb-1">手續費 (留空=依設定自動算)</label>
+          <input type="number" step="any" id="at-fee" oninput="calcAddTradePreview()" placeholder="自動計算" class="w-full bg-white border border-stone-200 rounded-xl px-3 py-2 text-sm tabular-nums text-stone-900 focus:outline-none focus:border-blue-600" />
+        </div>
+      </div>
+
+      <div id="at-preview-box" class="bg-white border border-stone-200/90 rounded-2xl px-3.5 py-3 text-xs text-stone-500 tabular-nums">
+        輸入股數與單價後顯示費稅與金額
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-stone-700 mb-1">標籤（用頓號或逗號分隔）</label>
+        <input type="text" id="at-tags" placeholder="技術面進場、法人買超" class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-900 focus:outline-none focus:border-blue-600" />
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold text-stone-700 mb-1">備註</label>
+        <textarea id="at-note" rows="3" placeholder="記錄交易邏輯、停損停利點或配息資訊..." class="w-full bg-white border border-stone-200 rounded-xl px-3.5 py-2 text-sm text-stone-900 focus:outline-none focus:border-blue-600"></textarea>
+      </div>
+
+      <button onclick="submitNewTrade()" class="w-full py-3 rounded-2xl bg-[#1E40AF] hover:bg-blue-800 text-white text-sm font-extrabold shadow-sm transition">
+        儲存並寫入帳本
+      </button>
+    </div>
+  </div>
+
+  <!-- 輕量提示氣泡 -->
+  <div id="toast" class="hidden fixed top-5 left-1/2 -translate-x-1/2 bg-slate-900/90 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg z-50 transition-opacity">
+    已更新
+  </div>
+
+  <script>
+    // ==================== 初始真實帳本預設資料 ====================
+    const DEFAULT_SETTINGS = {
+      usdTwd: 32.966,
+      twDiscount: 1.0,
+      twMinFee: 20,
+      usFee: 0
+    };
+
+    const DEFAULT_HOLDINGS = [
+      {
+        id: 'h-2408',
+        market: 'TW',
+        secType: 'STOCK',
+        settleCurrency: 'TWD',
+        symbol: '2408',
+        name: '南亞科',
+        shares: 150,
+        totalCost: 55401,
+        avgPrice: 369.34,
+        currentPrice: 357.50,
+        entryFx: 1
+      },
+      {
+        id: 'h-00891',
+        market: 'TW',
+        secType: 'ETF',
+        settleCurrency: 'TWD',
+        symbol: '00891',
+        name: '中信半導體',
+        shares: 1300,
+        totalCost: 20624,
+        avgPrice: 15.86,
+        currentPrice: 29.14,
+        entryFx: 1
+      },
+      {
+        id: 'h-1303',
+        market: 'TW',
+        secType: 'STOCK',
+        settleCurrency: 'TWD',
+        symbol: '1303',
+        name: '南亞',
+        shares: 500,
+        totalCost: 138196,
+        avgPrice: 276.00,
+        currentPrice: 254.00,
+        entryFx: 1
+      },
+      {
+        id: 'h-GOOGL',
+        market: 'US',
+        secType: 'US_STOCK',
+        settleCurrency: 'USD',
+        symbol: 'GOOGL',
+        name: 'Alphabet',
+        shares: 5,
+        totalCost: 1843.45,
+        avgPrice: 368.69,
+        currentPrice: 299.98,
+        entryFx: 32.500
+      },
+      {
+        id: 'h-NVDA',
+        market: 'US',
+        secType: 'US_STOCK',
+        settleCurrency: 'USD',
+        symbol: 'NVDA',
+        name: '輝達',
+        shares: 6,
+        totalCost: 1031.34,
+        avgPrice: 171.89,
+        currentPrice: 156.67,
+        entryFx: 32.500
+      },
+      {
+        id: 'h-VOO',
+        market: 'US',
+        secType: 'US_ETF',
+        settleCurrency: 'USD',
+        symbol: 'VOO',
+        name: '先鋒標普500',
+        shares: 4,
+        totalCost: 2652.00,
+        avgPrice: 663.00,
+        currentPrice: 679.33,
+        entryFx: 32.500
+      },
+      {
+        id: 'h-SPCX',
+        market: 'US',
+        secType: 'US_STOCK',
+        settleCurrency: 'USD',
+        symbol: 'SPCX',
+        name: 'SpaceX',
+        shares: 2,
+        totalCost: 323.00,
+        avgPrice: 161.50,
+        currentPrice: 137.50,
+        entryFx: 32.500
+      },
+      {
+        id: 'h-TSLA',
+        market: 'US',
+        secType: 'US_STOCK',
+        settleCurrency: 'TWD',
+        symbol: 'TSLA',
+        name: '特斯拉',
+        shares: 2,
+        totalCost: 558.92,
+        totalCostTwd: 18165,
+        avgPrice: 279.46,
+        currentPrice: 424.46,
+        entryFx: 32.500
+      },
+      {
+        id: 'h-FLZ60',
+        market: 'US',
+        secType: 'FUND',
+        settleCurrency: 'USD',
+        symbol: 'FLZ60',
+        name: '富蘭克林坦伯頓全球產業龍頭基金美元A穩定月配息股',
+        isin: 'LU0211328371',
+        fundrichId: '116029',
+        yahooFundSymbol: '0P000018E9.LU',
+        shares: 162.642,
+        totalCost: 1354.81,
+        avgPrice: 8.33,
+        currentPrice: 12.53,
+        navDate: '2026/12/02',
+        entryFx: 32.500
+      },
+      {
+        id: 'h-019002',
+        market: 'US',
+        secType: 'FUND',
+        settleCurrency: 'USD',
+        symbol: '019002',
+        name: '安聯收益成長基金-AM穩定月收類股(美元)',
+        isin: 'LU0820561818',
+        fundrichId: '019002',
+        yahooFundSymbol: '0P0000X57F.LU',
+        shares: 1000,
+        totalCost: 8600.95,
+        avgPrice: 8.60,
+        currentPrice: 7.9788,
+        navDate: '2026/12/01',
+        entryFx: 32.500
+      }
+    ];
+
+    const DEFAULT_REALIZED = [
+      {
+        id: 'r-1',
+        date: '2026/10/19',
+        market: 'TW',
+        settleCurrency: 'TWD',
+        symbol: '2408',
+        name: '南亞科',
+        shares: 50,
+        buyPrice: 394.87,
+        sellPrice: 433.30,
+        netProfitTwd: 1922,
+        netProfitOrig: 1922,
+        roiPct: 9.73,
+        tag: '波段減碼'
+      },
+      {
+        id: 'r-2',
+        date: '2026/10/03',
+        market: 'US',
+        settleCurrency: 'TWD',
+        symbol: 'TSLA',
+        name: '特斯拉',
+        shares: 1,
+        buyPrice: 285.02,
+        sellPrice: 429.57,
+        netProfitTwd: 4698,
+        netProfitOrig: 144.55,
+        roiPct: 50.72,
+        tag: '複委託停利'
+      },
+      {
+        id: 'r-3',
+        date: '2026/08/20',
+        market: 'TW',
+        settleCurrency: 'TWD',
+        symbol: '2408',
+        name: '南亞科',
+        shares: 100,
+        buyPrice: 394.87,
+        sellPrice: 537.88,
+        netProfitTwd: 14301,
+        netProfitOrig: 14301,
+        roiPct: 36.22,
+        tag: '波段停利'
+      },
+      {
+        id: 'r-4',
+        date: '2026/05/18',
+        market: 'TW',
+        settleCurrency: 'TWD',
+        symbol: '00891',
+        name: '中信半導體',
+        shares: 700,
+        buyPrice: 15.86,
+        sellPrice: 34.73,
+        netProfitTwd: 13208,
+        netProfitOrig: 13208,
+        roiPct: 118.93,
+        tag: '長期存股'
+      }
+    ];
+
+    // ==================== 狀態管理 ====================
+    let appSettings = JSON.parse(localStorage.getItem('pm_settings_v6')) || { ...DEFAULT_SETTINGS };
+    let holdings = JSON.parse(localStorage.getItem('pm_holdings_v6')) || JSON.parse(JSON.stringify(DEFAULT_HOLDINGS));
+    let realizedList = JSON.parse(localStorage.getItem('pm_realized_v6')) || JSON.parse(JSON.stringify(DEFAULT_REALIZED));
+
+    let marketFilter = 'ALL';
+    let calcMarket = 'TW';
+    let recordFilter = 'REALIZED';
+    let activeStockId = null;
+    let activeRecordId = null;
+    let confirmDeleteHoldingArmed = false;
+    let confirmDeleteRecordArmed = false;
+
+    let atSide = 'BUY';
+    let atMarket = 'TW';
+    let atCategory = 'STOCK';
+    let atUsMode = 'USD_STOCK';
+    let atInputMode = 'PRICE';
+
+    function isFundItem(item) {
+      if (!item) return false;
+      if (item.secType === 'FUND') return true;
+      const sym = String(item.symbol || '').toUpperCase();
+      return sym === 'FLZ60' || sym === '019002' || Boolean(item.fundrichId) || Boolean(item.yahooFundSymbol);
+    }
+
+    function persistData() {
+      localStorage.setItem('pm_settings_v6', JSON.stringify(appSettings));
+      localStorage.setItem('pm_holdings_v6', JSON.stringify(holdings));
+      localStorage.setItem('pm_realized_v6', JSON.stringify(realizedList));
+    }
+
+    async function fetchTextViaMultiProxy(targetUrl, timeoutMs = 2600) {
+      const proxies = [
+        `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`,
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
+        `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`
+      ];
+
+      const attempts = proxies.map(async (proxyUrl) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const res = await fetch(proxyUrl, { signal: controller.signal, cache: 'no-store' });
+          clearTimeout(timer);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const txt = await res.text();
+          if (!txt || txt.trim().startsWith('<!DOCTYPE') || txt.trim().startsWith('<html')) {
+            throw new Error('HTML blocked');
+          }
+          return txt;
+        } catch (e) {
+          clearTimeout(timer);
+          throw e;
+        }
+      });
+
+      try {
+        return await Promise.any(attempts);
+      } catch {
+        return null;
+      }
+    }
+
+    async function fetchYahooChartPrice(yahooSymbol) {
+      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?interval=1d&range=1d&_=${Date.now()}`;
+      const txt = await fetchTextViaMultiProxy(url, 2600);
+      if (!txt) return null;
+      try {
+        const data = JSON.parse(txt);
+        const meta = data?.chart?.result?.[0]?.meta;
+        const price = meta?.regularMarketPrice ?? meta?.previousClose;
+        if (typeof price === 'number' && !isNaN(price) && price > 0) {
+          return price;
+        }
+      } catch {
+        return null;
+      }
+      return null;
+    }
+
+    // 台灣證交所 TWSE / TPEx 即時報價抓取
+    async function fetchTwseStockPrice(symbol) {
+      const url = `https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_${symbol}.tw|otc_${symbol}.tw&json=1&delay=0&_=${Date.now()}`;
+      const txt = await fetchTextViaMultiProxy(url, 2400);
+      if (!txt) return null;
+      try {
+        const data = JSON.parse(txt);
+        const list = data?.msgArray || [];
+        for (const item of list) {
+          const z = parseFloat(item.z);
+          const y = parseFloat(item.y);
+          const b = item.b ? parseFloat(item.b.split('_')[0]) : NaN;
+          const candidate = (!isNaN(z) && z > 0) ? z : ((!isNaN(b) && b > 0) ? b : y);
+          if (typeof candidate === 'number' && !isNaN(candidate) && candidate > 0) {
+            return candidate;
+          }
+        }
+      } catch {
+        return null;
+      }
+      return null;
+    }
+
+    async function fetchSingleHoldingLivePrice(h) {
+      if (isFundItem(h)) {
+        if (h.yahooFundSymbol) {
+          const nav = await fetchYahooChartPrice(h.yahooFundSymbol);
+          if (nav && nav > 0) return +nav.toFixed(4);
+        }
+        return null;
+      }
+
+      if (h.market === 'TW') {
+        const twsePrice = await fetchTwseStockPrice(h.symbol);
+        if (twsePrice && twsePrice > 0) return +twsePrice.toFixed(2);
+
+        const yTw = await fetchYahooChartPrice(`${h.symbol}.TW`);
+        if (yTw && yTw > 0) return +yTw.toFixed(2);
+
+        const yTwo = await fetchYahooChartPrice(`${h.symbol}.TWO`);
+        if (yTwo && yTwo > 0) return +yTwo.toFixed(2);
+        return null;
+      }
+
+      const usPrice = await fetchYahooChartPrice(h.symbol);
+      if (usPrice && usPrice > 0) return +usPrice.toFixed(2);
+      return null;
+    }
+
+    async function refreshQuotes() {
+      if (isRefreshingQuotes) return;
+      isRefreshingQuotes = true;
+
+      const btn = document.getElementById('btn-refresh-quotes');
+      const refreshBtnText = document.getElementById('refresh-icon');
+      const badgeEl = document.getElementById('badge-status');
+      refreshBtnText.textContent = '更新中...';
+      if (btn) btn.classList.add('opacity-60');
+
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const ts = `${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+      let liveStockCount = 0;
+      let liveFundCount = 0;
+      let snapshotSyncedCount = 0;
+      let fxLive = false;
+
+      try {
+        const fxPromise = fetchYahooChartPrice('USDTWD=X');
+        const quotePromises = holdings.map(async (h) => {
+          const livePrice = await fetchSingleHoldingLivePrice(h);
+          return { h, livePrice };
+        });
+
+        const [fxPrice, results] = await Promise.all([fxPromise, Promise.all(quotePromises)]);
+
+        if (fxPrice && fxPrice > 0) {
+          appSettings.usdTwd = +fxPrice.toFixed(3);
+          fxLive = true;
+        } else if (!appSettings.usdTwd || appSettings.usdTwd <= 0) {
+          appSettings.usdTwd = MARKET_FALLBACK_QUOTES.USDTWD;
+        }
+
+        for (const { h, livePrice } of results) {
+          if (livePrice && livePrice > 0) {
+            h.currentPrice = livePrice;
+            if (isFundItem(h)) {
+              h.navDate = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())}`;
+              liveFundCount++;
+            } else {
+              liveStockCount++;
+            }
+          } else if (typeof MARKET_FALLBACK_QUOTES[h.symbol] === 'number') {
+            // 代理被擋時自動同步最新校準市場快照，避免卡在無效狀態
+            h.currentPrice = MARKET_FALLBACK_QUOTES[h.symbol];
+            snapshotSyncedCount++;
+          }
+        }
+      } catch (err) {
+        console.warn('報價連線異常，已改用市場快照同步:', err);
+        holdings.forEach(h => {
+          if (typeof MARKET_FALLBACK_QUOTES[h.symbol] === 'number') {
+            h.currentPrice = MARKET_FALLBACK_QUOTES[h.symbol];
+            snapshotSyncedCount++;
+          }
+        });
+      } finally {
+        isRefreshingQuotes = false;
+        persistData();
+        renderHoldingsView();
+        refreshBtnText.textContent = '↻ 更新報價';
+        if (btn) btn.classList.remove('opacity-60');
+      }
+
+      const totalLive = liveStockCount + liveFundCount;
+      if (totalLive > 0 || fxLive) {
+        if (badgeEl) {
+          badgeEl.textContent = `已連線 (${totalLive}/${holdings.length})`;
+          badgeEl.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+        }
+        document.getElementById('quote-timestamp').textContent = `報價時間 ${ts}・即時抓取 ${liveStockCount} 檔股票、${liveFundCount} 檔基金 (匯率 ${appSettings.usdTwd})`;
+        showToast(`更新完成！即時同步 ${totalLive} 檔報價`);
+      } else {
+        if (badgeEl) {
+          badgeEl.textContent = '市場快照已同步';
+          badgeEl.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800';
+        }
+        document.getElementById('quote-timestamp').textContent = `報價時間 ${ts}・已同步最新校準快照 ${snapshotSyncedCount} 檔 (匯率 ${appSettings.usdTwd})・點卡片可微調`;
+        showToast('已同步最新市場快照與損益');
+      }
+    }
+
+    // ==================== 底部抽屜：點擊卡片快速改現價 / 加碼 / 賣出 / 刪除 ====================
+    function resetDeleteHoldingButton() {
+      confirmDeleteHoldingArmed = false;
+      clearTimeout(window._delHoldingTimer);
+      const btn = document.getElementById('btn-delete-holding');
+      if (btn) {
+        btn.textContent = '🗑 刪除此筆持倉';
+        btn.className = 'w-full py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-bold transition';
+      }
+    }
+
+    function openStockModal(id) {
+      const h = holdings.find(x => x.id === id);
+      if (!h) return;
+      activeStockId = id;
+      resetDeleteHoldingButton();
+
+      const unit = h.market === 'TW' ? 'TWD' : 'USD';
+      const qtyLabel = isFundItem(h) ? '單位' : '股';
+      document.getElementById('modal-title').textContent = `${h.name} ${h.symbol}`;
+      document.getElementById('modal-badge').textContent = isFundItem(h)
+        ? 'USD 境外基金'
+        : (h.market === 'TW' ? 'TWD 台股' : (h.settleCurrency === 'TWD' ? 'TWD 台幣複委託' : 'USD 美股'));
+      document.getElementById('modal-sub').textContent = `目前持有 ${h.shares.toLocaleString('en-US', { maximumFractionDigits: 3 })} ${qtyLabel} ・ 均價 ${h.avgPrice.toFixed(2)} ${unit}`;
+
+      document.getElementById('m-price-unit').textContent = unit;
+      document.getElementById('m-buy-unit').textContent = unit;
+      document.getElementById('m-sell-unit').textContent = unit;
+
+      document.getElementById('m-new-price').value = h.currentPrice;
+      document.getElementById('m-buy-price').value = h.currentPrice;
+      document.getElementById('m-buy-shares').value = isFundItem(h) ? 10 : (h.market === 'TW' ? 100 : 1);
+      document.getElementById('m-sell-price').value = h.currentPrice;
+      document.getElementById('m-sell-shares').value = h.shares;
+
+      setModalAction('PRICE');
+      document.getElementById('stock-modal').classList.remove('hidden');
+    }
+
+    function closeStockModal() {
+      document.getElementById('stock-modal').classList.add('hidden');
+      activeStockId = null;
+      resetDeleteHoldingButton();
+    }
+
+    function handleDeleteHoldingClick() {
+      if (!activeStockId) return;
+      const btn = document.getElementById('btn-delete-holding');
+      if (!confirmDeleteHoldingArmed) {
+        confirmDeleteHoldingArmed = true;
+        btn.textContent = '⚠ 再次點擊確認刪除此持倉';
+        btn.className = 'w-full py-2.5 rounded-xl bg-red-600 text-white text-xs font-extrabold transition';
+        window._delHoldingTimer = setTimeout(() => resetDeleteHoldingButton(), 3200);
+        return;
+      }
+
+      const idx = holdings.findIndex(x => x.id === activeStockId);
+      if (idx !== -1) {
+        const removed = holdings[idx];
+        holdings.splice(idx, 1);
+        persistData();
+        closeStockModal();
+        renderHoldingsView();
+        renderRecordsView();
+        renderStatsView();
+        showToast(`已刪除持倉 ${removed.name} ${removed.symbol}`);
+      }
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.classList.add('hidden'), 2400);
+    }
+
+    // ==================== 核心計算引擎 ====================
+    function calcHoldingMetrics(h) {
+      const fx = appSettings.usdTwd || 32.966;
+      if (h.market === 'TW') {
+        const grossValue = h.currentPrice * h.shares;
+        const sellFee = grossValue > 0 ? Math.max(appSettings.twMinFee, Math.floor(grossValue * 0.001425 * appSettings.twDiscount)) : 0;
+        const taxRate = (h.secType === 'ETF' || h.secType === 'BOND_ETF') ? 0.001 : (h.secType === 'DAY' ? 0.0015 : 0.003);
+        const sellTax = grossValue > 0 ? Math.floor(grossValue * taxRate) : 0;
+        const netValueTwd = grossValue - sellFee - sellTax;
+        const unrealizedTwd = netValueTwd - h.totalCost;
+        const roiPct = h.totalCost > 0 ? (unrealizedTwd / h.totalCost) * 100 : 0;
+
+        return {
+          marketValueTwd: Math.round(grossValue),
+          marketValueOrig: Math.round(grossValue),
+          costTwd: h.totalCost,
+          unrealizedTwd: Math.round(unrealizedTwd),
+          unrealizedOrig: Math.round(unrealizedTwd),
+          roiPct,
+          stockPct: roiPct,
+          fxPct: 0
+        };
+      } else if (isFundItem(h)) {
+        const grossUsd = h.currentPrice * h.shares;
+        const unrealizedUsd = grossUsd - h.totalCost;
+        const roiUsdPct = h.totalCost > 0 ? (unrealizedUsd / h.totalCost) * 100 : 0;
+        const marketValueTwd = Math.round(grossUsd * fx);
+        const costTwd = Math.round(h.totalCost * fx);
+        const unrealizedTwd = Math.round(unrealizedUsd * fx);
+
+        return {
+          marketValueTwd,
+          marketValueOrig: grossUsd,
+          costTwd,
+          unrealizedTwd,
+          unrealizedOrig: unrealizedUsd,
+          roiPct: roiUsdPct,
+          stockPct: roiUsdPct,
+          fxPct: 0
+        };
+      } else {
+        const grossUsd = h.currentPrice * h.shares;
+        const sellFeeUsd = grossUsd > 0 ? appSettings.usFee : 0;
+        const netUsd = grossUsd - sellFeeUsd;
+        const marketValueTwd = Math.round(grossUsd * fx);
+
+        if (h.settleCurrency === 'TWD') {
+          const costTwd = h.totalCostTwd || Math.round(h.totalCost * (h.entryFx || 32.5));
+          const unrealizedTwd = Math.round(netUsd * fx - costTwd);
+          const roiTwdPct = costTwd > 0 ? (unrealizedTwd / costTwd) * 100 : 0;
+          const stockPct = h.avgPrice > 0 ? ((h.currentPrice - h.avgPrice) / h.avgPrice) * 100 : 0;
+          const entryFx = h.entryFx || 32.5;
+          const fxPct = ((fx - entryFx) / entryFx) * 100;
+
+          return {
+            marketValueTwd,
+            marketValueOrig: grossUsd,
+            costTwd,
+            unrealizedTwd,
+            unrealizedOrig: unrealizedTwd,
+            roiPct: roiTwdPct,
+            stockPct,
+            fxPct
+          };
+        } else {
+          const unrealizedUsd = netUsd - h.totalCost;
+          const roiUsdPct = h.totalCost > 0 ? (unrealizedUsd / h.totalCost) * 100 : 0;
+          const costTwd = Math.round(h.totalCost * fx);
+          const unrealizedTwd = Math.round(unrealizedUsd * fx);
+
+          return {
+            marketValueTwd,
+            marketValueOrig: grossUsd,
+            costTwd,
+            unrealizedTwd,
+            unrealizedOrig: unrealizedUsd,
+            roiPct: roiUsdPct,
+            stockPct: roiUsdPct,
+            fxPct: 0
+          };
+        }
+      }
+    }
+
+    // ==================== 渲染分頁 2：持股總覽 ====================
+    function renderHoldingsView() {
+      let totalValueTwd = 0;
+      let totalCostTwd = 0;
+      let totalUnrealizedTwd = 0;
+
+      let twValueTwd = 0;
+      let twCostTwd = 0;
+      let twUnrealizedTwd = 0;
+
+      let usStockValueTwd = 0;
+      let usUsdValue = 0;
+      let usUsdCost = 0;
+      let usUsdUnrealized = 0;
+
+      let usTwdSubValue = 0;
+      let usTwdSubCost = 0;
+      let usTwdSubUnrealized = 0;
+
+      let fundValueTwd = 0;
+      let fundValueUsd = 0;
+      let fundCostUsd = 0;
+      let fundUnrealizedUsd = 0;
+
+      const computed = holdings.map(h => {
+        const m = calcHoldingMetrics(h);
+        totalValueTwd += m.marketValueTwd;
+        totalCostTwd += m.costTwd;
+        totalUnrealizedTwd += m.unrealizedTwd;
+
+        if (h.market === 'TW') {
+          twValueTwd += m.marketValueTwd;
+          twCostTwd += m.costTwd;
+          twUnrealizedTwd += m.unrealizedTwd;
+        } else if (isFundItem(h)) {
+          fundValueTwd += m.marketValueTwd;
+          fundValueUsd += m.marketValueOrig;
+          fundCostUsd += h.totalCost;
+          fundUnrealizedUsd += m.unrealizedOrig;
+        } else {
+          usStockValueTwd += m.marketValueTwd;
+          if (h.settleCurrency === 'TWD') {
+            usTwdSubValue += m.marketValueTwd;
+            usTwdSubCost += m.costTwd;
+            usTwdSubUnrealized += m.unrealizedTwd;
+          } else {
+            usUsdValue += m.marketValueOrig;
+            usUsdCost += h.totalCost;
+            usUsdUnrealized += m.unrealizedOrig;
+          }
+        }
+        return { ...h, metrics: m };
+      });
+
+      const titleLabelEl = document.getElementById('hero-title-label');
+      const heroValEl = document.getElementById('hero-total-value');
+      const heroUnrealEl = document.getElementById('hero-unrealized-line');
+      const heroUsTwdBox = document.getElementById('hero-us-twd-box');
+
+      heroUsTwdBox.classList.add('hidden');
+
+      if (marketFilter === 'ALL') {
+        const roiPct = totalCostTwd > 0 ? (totalUnrealizedTwd / totalCostTwd) * 100 : 0;
+        const sign = totalUnrealizedTwd >= 0 ? '+' : '-';
+        titleLabelEl.textContent = '總市值（目前持有部位）';
+        heroValEl.textContent = `NT$${totalValueTwd.toLocaleString()}`;
+        heroUnrealEl.textContent = `未實現 ${sign}NT$${Math.abs(totalUnrealizedTwd).toLocaleString()} (${roiPct >= 0 ? '+' : ''}${roiPct.toFixed(2)}%)`;
+        heroUnrealEl.className = `mt-1 text-sm font-bold tabular-nums ${totalUnrealizedTwd >= 0 ? 'text-gain' : 'text-loss'}`;
+      } else if (marketFilter === 'TW') {
+        const twRoiPct = twCostTwd > 0 ? (twUnrealizedTwd / twCostTwd) * 100 : 0;
+        const sign = twUnrealizedTwd >= 0 ? '+' : '-';
+        titleLabelEl.textContent = '台股總市值（TWD）';
+        heroValEl.textContent = `NT$${twValueTwd.toLocaleString()}`;
+        heroUnrealEl.textContent = `台股未實現 ${sign}NT$${Math.abs(twUnrealizedTwd).toLocaleString()} (${twRoiPct >= 0 ? '+' : ''}${twRoiPct.toFixed(2)}%)`;
+        heroUnrealEl.className = `mt-1 text-sm font-bold tabular-nums ${twUnrealizedTwd >= 0 ? 'text-gain' : 'text-loss'}`;
+      } else if (marketFilter === 'US') {
+        const usUsdRoiPct = usUsdCost > 0 ? (usUsdUnrealized / usUsdCost) * 100 : 0;
+        const sign = usUsdUnrealized >= 0 ? '+' : '-';
+        titleLabelEl.textContent = '美股總市值（USD 美金帳戶）';
+        heroValEl.textContent = `US$${usUsdValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        heroUnrealEl.textContent = `未實現 ${sign}US$${Math.abs(usUsdUnrealized).toFixed(2)} (${usUsdRoiPct >= 0 ? '+' : ''}${usUsdRoiPct.toFixed(2)}%)`;
+        heroUnrealEl.className = `mt-1 text-sm font-bold tabular-nums ${usUsdUnrealized >= 0 ? 'text-gain' : 'text-loss'}`;
+
+        heroUsTwdBox.classList.remove('hidden');
+        const fx = appSettings.usdTwd || 32.966;
+        const usAllValueTwd = usStockValueTwd;
+        const usAllCostTwd = Math.round(usUsdCost * fx) + usTwdSubCost;
+        const usAllUnrealTwd = Math.round(usUsdUnrealized * fx) + usTwdSubUnrealized;
+        const usAllRoi = usAllCostTwd > 0 ? (usAllUnrealTwd / usAllCostTwd) * 100 : 0;
+        const allSign = usAllUnrealTwd >= 0 ? '+' : '-';
+        document.getElementById('hero-us-twd-val').textContent = `NT$${usAllValueTwd.toLocaleString()}`;
+        const subProfitEl = document.getElementById('hero-us-twd-profit');
+        subProfitEl.textContent = `未實現 ${allSign}NT$${Math.abs(usAllUnrealTwd).toLocaleString()} (${allSign}${Math.abs(usAllRoi).toFixed(2)}%)`;
+        subProfitEl.className = `font-bold ${usAllUnrealTwd >= 0 ? 'text-gain' : 'text-loss'}`;
+      } else if (marketFilter === 'FUND') {
+        const fundRoiPct = fundCostUsd > 0 ? (fundUnrealizedUsd / fundCostUsd) * 100 : 0;
+        const sign = fundUnrealizedUsd >= 0 ? '+' : '-';
+        titleLabelEl.textContent = '基金總市值（USD 原幣淨值）';
+        heroValEl.textContent = `US$${fundValueUsd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+        heroUnrealEl.textContent = `基金未實現 ${sign}US$${Math.abs(fundUnrealizedUsd).toFixed(2)} (${fundRoiPct >= 0 ? '+' : ''}${fundRoiPct.toFixed(2)}%) ・ 約 NT$${fundValueTwd.toLocaleString()}`;
+        heroUnrealEl.className = `mt-1 text-sm font-bold tabular-nums ${fundUnrealizedUsd >= 0 ? 'text-gain' : 'text-loss'}`;
+      }
+
+      const twRatio = totalValueTwd > 0 ? (twValueTwd / totalValueTwd) * 100 : 0;
+      const usRatio = totalValueTwd > 0 ? (usStockValueTwd / totalValueTwd) * 100 : 0;
+      const fundRatio = totalValueTwd > 0 ? (fundValueTwd / totalValueTwd) * 100 : 0;
+
+      document.getElementById('bar-tw-ratio').style.width = `${twRatio.toFixed(1)}%`;
+      document.getElementById('bar-us-ratio').style.width = `${usRatio.toFixed(1)}%`;
+      document.getElementById('bar-fund-ratio').style.width = `${fundRatio.toFixed(1)}%`;
+      document.getElementById('label-tw-ratio').textContent = `台股 ${twRatio.toFixed(1)}%`;
+      document.getElementById('label-us-ratio').textContent = `美股 ${usRatio.toFixed(1)}%`;
+      document.getElementById('label-fund-ratio').textContent = `基金 ${fundRatio.toFixed(1)}%`;
+
+      const filtered = computed.filter(item => {
+        if (marketFilter === 'ALL') return true;
+        if (marketFilter === 'FUND') return isFundItem(item);
+        if (marketFilter === 'US') return item.market === 'US' && !isFundItem(item);
+        return item.market === marketFilter;
+      });
+
+      const listEl = document.getElementById('holdings-list');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="app-card p-6 text-center text-xs text-slate-400">此分類目前無持有部位</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(item => {
+        const m = item.metrics;
+        const isGain = m.unrealizedOrig >= 0;
+        const colorClass = isGain ? 'text-gain' : 'text-loss';
+        const pSign = isGain ? '+' : '-';
+
+        if (item.market === 'TW') {
+          const taxBadge = (item.secType === 'ETF' || item.secType === 'BOND_ETF') ? 'ETF (0.1%稅)' : (item.secType === 'DAY' ? '現股當沖 (0.15%稅)' : '一般股票 (0.3%稅)');
+          return `
+            <div onclick="openStockModal('${item.id}')" class="app-card px-4 py-3.5 active:scale-[0.99] transition cursor-pointer">
+              <div class="flex justify-between items-baseline">
+                <div class="text-[15px] font-bold text-slate-900">${item.name} <span class="text-xs font-medium text-slate-400">${item.symbol}</span></div>
+                <div class="text-[15px] font-extrabold text-slate-900 tabular-nums">NT$${m.marketValueTwd.toLocaleString()}</div>
+              </div>
+              <div class="flex justify-between items-center mt-1.5">
+                <div class="text-xs text-slate-500 tabular-nums">
+                  ${item.shares.toLocaleString()} 股 ・ 均價 ${item.avgPrice.toFixed(2)} → ${item.currentPrice.toFixed(2)}
+                </div>
+                <div class="text-xs font-bold tabular-nums ${colorClass}">
+                  ${pSign}NT$${Math.abs(m.unrealizedTwd).toLocaleString()} (${isGain ? '+' : ''}${m.roiPct.toFixed(2)}%)
+                </div>
+              </div>
+              <div class="flex justify-between items-center mt-1.5 pt-1.5 border-t border-slate-50 text-[11px] text-slate-400 tabular-nums">
+                <div><span class="inline-block px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 font-semibold mr-1">TWD台幣交易</span>${taxBadge}</div>
+                <div>成本 NT$${item.totalCost.toLocaleString()}</div>
+              </div>
+            </div>
+          `;
+        } else if (isFundItem(item)) {
+          const dec = item.currentPrice < 20 ? 4 : 2;
+          const navDateStr = item.navDate ? ` ・ 淨值日 ${item.navDate}` : '';
+          return `
+            <div onclick="openStockModal('${item.id}')" class="app-card px-4 py-3.5 active:scale-[0.99] transition cursor-pointer">
+              <div class="flex justify-between items-start gap-2">
+                <div class="text-[14px] leading-snug font-bold text-slate-900">${item.name} <span class="text-xs font-medium text-slate-400">${item.symbol}</span></div>
+                <div class="text-[15px] font-extrabold text-slate-900 tabular-nums shrink-0">US$${m.marketValueOrig.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+              </div>
+              <div class="flex justify-between items-center mt-1.5">
+                <div class="text-xs text-slate-500 tabular-nums">
+                  ${item.shares.toLocaleString('en-US', { maximumFractionDigits: 3 })} 單位 ・ US$${item.avgPrice.toFixed(2)} → US$${item.currentPrice.toFixed(dec)}
+                </div>
+                <div class="text-xs font-bold tabular-nums ${colorClass}">
+                  ${pSign}US$${Math.abs(m.unrealizedOrig).toFixed(2)} (${isGain ? '+' : ''}${m.roiPct.toFixed(2)}%)
+                </div>
+              </div>
+              <div class="flex justify-between items-center mt-1.5 pt-1.5 border-t border-slate-50 text-[11px] text-slate-400 tabular-nums">
+                <div><span class="inline-block px-1.5 py-0.2 rounded bg-purple-50 text-purple-700 font-semibold mr-1">USD境外基金</span>${item.fundrichId ? `基富通 ${item.fundrichId}` : '美元基金'}${navDateStr}</div>
+                <div>約 NT$${m.marketValueTwd.toLocaleString()}</div>
+              </div>
+            </div>
+          `;
+        } else {
+          const isTslaTwd = item.settleCurrency === 'TWD';
+          const topRightVal = isTslaTwd
+            ? `NT$${m.marketValueTwd.toLocaleString()}`
+            : `US$${m.marketValueOrig.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+          const rightProfitStr = isTslaTwd
+            ? `${pSign}NT$${Math.abs(m.unrealizedTwd).toLocaleString()} (${isGain ? '+' : ''}${m.roiPct.toFixed(2)}%)`
+            : `${pSign}US$${Math.abs(m.unrealizedOrig).toFixed(2)} (${isGain ? '+' : ''}${m.roiPct.toFixed(2)}%)`;
+
+          const thirdLineLeft = isTslaTwd
+            ? `<span class="inline-block px-1.5 py-0.2 rounded bg-amber-50 text-amber-700 font-semibold mr-1">TWD台幣複委託</span>股價 ${m.stockPct >= 0 ? '+' : ''}${m.stockPct.toFixed(2)}% ・ 匯差 ${m.fxPct >= 0 ? '+' : ''}${m.fxPct.toFixed(2)}%`
+            : `<span class="inline-block px-1.5 py-0.2 rounded bg-blue-50 text-blue-700 font-semibold mr-1">USD美金交易</span>股價 ${m.stockPct >= 0 ? '+' : ''}${m.stockPct.toFixed(2)}%`;
+
+          return `
+            <div onclick="openStockModal('${item.id}')" class="app-card px-4 py-3.5 active:scale-[0.99] transition cursor-pointer">
+              <div class="flex justify-between items-baseline">
+                <div class="text-[15px] font-bold text-slate-900">${item.name} <span class="text-xs font-medium text-slate-400">${item.symbol}</span></div>
+                <div class="text-[15px] font-extrabold text-slate-900 tabular-nums">${topRightVal}</div>
+              </div>
+              <div class="flex justify-between items-center mt-1.5">
+                <div class="text-xs text-slate-500 tabular-nums">
+                  ${item.shares} 股 ・ US$${item.avgPrice.toFixed(2)} → US$${item.currentPrice.toFixed(2)}
+                </div>
+                <div class="text-xs font-bold tabular-nums ${colorClass}">
+                  ${rightProfitStr}
+                </div>
+              </div>
+              <div class="flex justify-between items-center mt-1.5 pt-1.5 border-t border-slate-50 text-[11px] text-slate-400 tabular-nums">
+                <div>${thirdLineLeft}</div>
+                <div>約 NT$${m.marketValueTwd.toLocaleString()}</div>
+              </div>
+            </div>
+          `;
+        }
+      }).join('');
+    }
+
+    function setMarketFilter(mkt) {
+      marketFilter = mkt;
+      ['ALL', 'TW', 'US', 'FUND'].forEach(k => {
+        const topBtn = document.getElementById('top-mkt-' + k);
+        if (topBtn) {
+          topBtn.className = k === mkt
+            ? 'px-2.5 py-1 rounded-md text-[11px] font-bold bg-white text-slate-900 shadow-xs transition'
+            : 'px-2.5 py-1 rounded-md text-[11px] font-medium text-slate-500 transition';
+        }
+        const pillBtn = document.getElementById('filter-' + k);
+        if (pillBtn) {
+          pillBtn.className = k === mkt
+            ? 'px-3.5 py-1.5 rounded-full text-xs font-semibold border border-[#1E40AF] bg-blue-50/70 text-[#1E40AF] transition'
+            : 'px-3.5 py-1.5 rounded-full text-xs font-medium border border-slate-200 bg-white text-slate-600 transition';
+        }
+      });
+      renderHoldingsView();
+    }
+
+    // ==================== 多通道即時報價抓取引擎（解決手機端單一 CORS 代理失敗問題） ====================
+    const MARKET_FALLBACK_QUOTES = {
+      '2408': 357.50,
+      '00891': 29.14,
+      '1303': 254.00,
+      'GOOGL': 299.98,
+      'NVDA': 156.67,
+      'VOO': 679.33,
+      'SPCX': 137.50,
+      'TSLA': 424.46,
+      'FLZ60': 12.53,
+      '019002': 7.9788,
+      'USDTWD': 32.966
+    };
+
+    let isRefreshingQuotes = false;
+
+    async function fetchTextViaMultiProxy(targetUrl, timeoutMs = 4500) {
+      const proxies = [
+        `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`,
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
+        `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`
+      ];
+
+      const attempts = proxies.map(async (proxyUrl) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          const res = await fetch(proxyUrl, { signal: controller.signal, cache: 'no-store' });
+          clearTimeout(timer);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const txt = await res.text();
+          if (!txt || txt.trim().startsWith('<!DOCTYPE') || txt.trim().startsWith('<html')) {
+            throw new Error('HTML blocked');
+          }
+          return txt;
+        } catch (e) {
+          clearTimeout(timer);
+          throw e;
+        }
+      });
+
+      try {
+        return await Promise.any(attempts);
+      } catch {
+        return null;
+      }
+    }
+
+    async function fetchYahooChartPrice(yahooSymbol) {
+      const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(yahooSymbol)}?interval=1d&range=1d&_=${Date.now()}`;
+      const txt = await fetchTextViaMultiProxy(url, 4500);
+      if (!txt) return null;
+      try {
+        const data = JSON.parse(txt);
+        const meta = data?.chart?.result?.[0]?.meta;
+        const price = meta?.regularMarketPrice ?? meta?.previousClose;
+        if (typeof price === 'number' && !isNaN(price) && price > 0) {
+          return price;
+        }
+      } catch {
+        return null;
+      }
+      return null;
+    }
+
+    // 台灣證交所 TWSE / TPEx 即時報價抓取
+    async function fetchTwseStockPrice(symbol) {
+      const url = `https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=tse_${symbol}.tw|otc_${symbol}.tw&json=1&delay=0&_=${Date.now()}`;
+      const txt = await fetchTextViaMultiProxy(url, 4000);
+      if (!txt) return null;
+      try {
+        const data = JSON.parse(txt);
+        const list = data?.msgArray || [];
+        for (const item of list) {
+          const z = parseFloat(item.z); // 最新成交價
+          const y = parseFloat(item.y); // 昨收價
+          const b = item.b ? parseFloat(item.b.split('_')[0]) : NaN; // 最佳買價
+          const candidate = (!isNaN(z) && z > 0) ? z : ((!isNaN(b) && b > 0) ? b : y);
+          if (typeof candidate === 'number' && !isNaN(candidate) && candidate > 0) {
+            return candidate;
+          }
+        }
+      } catch {
+        return null;
+      }
+      return null;
+    }
+
+    async function fetchSingleHoldingLivePrice(h) {
+      if (isFundItem(h)) {
+        if (h.yahooFundSymbol) {
+          const nav = await fetchYahooChartPrice(h.yahooFundSymbol);
+          if (nav && nav > 0) return +nav.toFixed(4);
+        }
+        return null;
+      }
+
+      if (h.market === 'TW') {
+        // 優先抓台灣證交所即時報價，失敗則備援 Yahoo .TW / .TWO
+        const twsePrice = await fetchTwseStockPrice(h.symbol);
+        if (twsePrice && twsePrice > 0) return +twsePrice.toFixed(2);
+
+        const yTw = await fetchYahooChartPrice(`${h.symbol}.TW`);
+        if (yTw && yTw > 0) return +yTw.toFixed(2);
+
+        const yTwo = await fetchYahooChartPrice(`${h.symbol}.TWO`);
+        if (yTwo && yTwo > 0) return +yTwo.toFixed(2);
+        return null;
+      }
+
+      // 美股
+      const usPrice = await fetchYahooChartPrice(h.symbol);
+      if (usPrice && usPrice > 0) return +usPrice.toFixed(2);
+      return null;
+    }
+
+    async function refreshQuotes() {
+      if (isRefreshingQuotes) return;
+      isRefreshingQuotes = true;
+
+      const btn = document.getElementById('btn-refresh-quotes');
+      const refreshBtnText = document.getElementById('refresh-icon');
+      const badgeEl = document.getElementById('badge-status');
+      refreshBtnText.textContent = '更新中...';
+      if (btn) btn.classList.add('opacity-60');
+
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const ts = `${pad(now.getMonth() + 1)}/${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+
+      let liveStockCount = 0;
+      let liveFundCount = 0;
+      let fxLive = false;
+
+      try {
+        // 並行抓取匯率與所有持倉報價，加速手機端反應
+        const fxPromise = fetchYahooChartPrice('USDTWD=X');
+        const quotePromises = holdings.map(async (h) => {
+          const livePrice = await fetchSingleHoldingLivePrice(h);
+          return { h, livePrice };
+        });
+
+        const [fxPrice, results] = await Promise.all([fxPromise, Promise.all(quotePromises)]);
+
+        if (fxPrice && fxPrice > 0) {
+          appSettings.usdTwd = +fxPrice.toFixed(3);
+          fxLive = true;
+        }
+
+        for (const { h, livePrice } of results) {
+          if (livePrice && livePrice > 0) {
+            h.currentPrice = livePrice;
+            if (isFundItem(h)) {
+              h.navDate = `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())}`;
+              liveFundCount++;
+            } else {
+              liveStockCount++;
+            }
+          } else if (typeof MARKET_FALLBACK_QUOTES[h.symbol] === 'number' && (!h.currentPrice || h.currentPrice <= 0)) {
+            h.currentPrice = MARKET_FALLBACK_QUOTES[h.symbol];
+          }
+        }
+      } catch (err) {
+        console.warn('報價連線異常，已安全保護現有數據:', err);
+      } finally {
+        isRefreshingQuotes = false;
+        persistData();
+        renderHoldingsView();
+        refreshBtnText.textContent = '↻ 更新報價';
+        if (btn) btn.classList.remove('opacity-60');
+      }
+
+      const totalLive = liveStockCount + liveFundCount;
+      if (totalLive > 0 || fxLive) {
+        if (badgeEl) {
+          badgeEl.textContent = `已連線 (${totalLive}/${holdings.length})`;
+          badgeEl.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800';
+        }
+        document.getElementById('quote-timestamp').textContent = `報價時間 ${ts}・即時抓取 ${liveStockCount} 檔股票、${liveFundCount} 檔基金 (匯率 ${appSettings.usdTwd})`;
+        showToast(`更新成功！已同步 ${totalLive} 檔最新市場報價`);
+      } else {
+        if (badgeEl) {
+          badgeEl.textContent = '離線/快取模式';
+          badgeEl.className = 'px-3 py-1 rounded-full text-xs font-semibold bg-amber-100/90 text-amber-800';
+        }
+        document.getElementById('quote-timestamp').textContent = `報價時間 ${ts}・網路連線受限，已維持最新快照（點卡片可手動改價）`;
+        showToast('已重新計算損益（若無網路可點卡片手動改價）');
+      }
+    }
+
+    // ==================== 底部抽屜：點擊卡片快速改現價 / 加碼 / 賣出 ====================
+    function openStockModal(id) {
+      const h = holdings.find(x => x.id === id);
+      if (!h) return;
+      activeStockId = id;
+
+      const unit = h.market === 'TW' ? 'TWD' : 'USD';
+      const qtyLabel = isFundItem(h) ? '單位' : '股';
+      document.getElementById('modal-title').textContent = `${h.name} ${h.symbol}`;
+      document.getElementById('modal-badge').textContent = isFundItem(h)
+        ? 'USD 境外基金'
+        : (h.market === 'TW' ? 'TWD 台股' : (h.settleCurrency === 'TWD' ? 'TWD 台幣複委託' : 'USD 美股'));
+      document.getElementById('modal-sub').textContent = `目前持有 ${h.shares.toLocaleString('en-US', { maximumFractionDigits: 3 })} ${qtyLabel} ・ 均價 ${h.avgPrice.toFixed(2)} ${unit}`;
+
+      document.getElementById('m-price-unit').textContent = unit;
+      document.getElementById('m-buy-unit').textContent = unit;
+      document.getElementById('m-sell-unit').textContent = unit;
+
+      document.getElementById('m-new-price').value = h.currentPrice;
+      document.getElementById('m-buy-price').value = h.currentPrice;
+      document.getElementById('m-buy-shares').value = isFundItem(h) ? 10 : (h.market === 'TW' ? 100 : 1);
+      document.getElementById('m-sell-price').value = h.currentPrice;
+      document.getElementById('m-sell-shares').value = h.shares;
+
+      setModalAction('PRICE');
+      document.getElementById('stock-modal').classList.remove('hidden');
+    }
+
+    function closeStockModal() {
+      document.getElementById('stock-modal').classList.add('hidden');
+      activeStockId = null;
+    }
+
+    function setModalAction(act) {
+      ['PRICE', 'BUY', 'SELL'].forEach(k => {
+        document.getElementById('m-tab-' + k.toLowerCase()).className = k === act
+          ? 'py-1.5 rounded-lg bg-white text-slate-900 shadow-xs'
+          : 'py-1.5 rounded-lg text-slate-500';
+        document.getElementById('m-panel-' + k.toLowerCase()).classList.toggle('hidden', k !== act);
+      });
+    }
+
+    function submitUpdatePrice() {
+      const h = holdings.find(x => x.id === activeStockId);
+      const np = parseFloat(document.getElementById('m-new-price').value);
+      if (!h || isNaN(np) || np <= 0) return showToast('請輸入有效價格');
+      h.currentPrice = np;
+      persistData();
+      renderHoldingsView();
+      closeStockModal();
+      showToast(`${h.name} ${h.symbol} 最新價格已更新為 ${np}`);
+    }
+
+    function submitAddBuy() {
+      const h = holdings.find(x => x.id === activeStockId);
+      const bp = parseFloat(document.getElementById('m-buy-price').value);
+      const bs = parseFloat(document.getElementById('m-buy-shares').value);
+      if (!h || isNaN(bp) || bp <= 0 || isNaN(bs) || bs <= 0) return showToast('請輸入有效買入價格與數量');
+
+      if (h.market === 'TW') {
+        const fee = Math.max(appSettings.twMinFee, Math.floor(bp * bs * 0.001425 * appSettings.twDiscount));
+        h.totalCost += Math.round(bp * bs + fee);
+        h.shares += bs;
+        h.avgPrice = +(h.totalCost / h.shares).toFixed(2);
+      } else {
+        const fee = isFundItem(h) ? 0 : appSettings.usFee;
+        const addUsd = bp * bs + fee;
+        h.totalCost = +(h.totalCost + addUsd).toFixed(2);
+        if (h.settleCurrency === 'TWD') {
+          h.totalCostTwd = (h.totalCostTwd || 0) + Math.round(addUsd * appSettings.usdTwd);
+        }
+        h.shares += bs;
+        h.avgPrice = +(h.totalCost / h.shares).toFixed(2);
+      }
+      h.currentPrice = bp;
+      persistData();
+      renderHoldingsView();
+      closeStockModal();
+      showToast(`已加碼 ${h.name} ${h.symbol}`);
+    }
+
+    function submitSellPosition() {
+      const idx = holdings.findIndex(x => x.id === activeStockId);
+      if (idx === -1) return;
+      const h = holdings[idx];
+      const sp = parseFloat(document.getElementById('m-sell-price').value);
+      const ss = parseFloat(document.getElementById('m-sell-shares').value);
+      if (isNaN(sp) || sp <= 0 || isNaN(ss) || ss <= 0 || ss > h.shares) {
+        return showToast('賣出數量不可大於持有數量');
+      }
+
+      const ratio = ss / h.shares;
+      const today = new Date().toLocaleDateString('zh-TW');
+      let netProfitTwd = 0, netProfitOrig = 0, costPart = 0;
+
+      if (h.market === 'TW') {
+        costPart = Math.round(h.totalCost * ratio);
+        const gross = sp * ss;
+        const fee = Math.max(appSettings.twMinFee, Math.floor(gross * 0.001425 * appSettings.twDiscount));
+        const tax = Math.floor(gross * ((h.secType === 'ETF' || h.secType === 'BOND_ETF') ? 0.001 : (h.secType === 'DAY' ? 0.0015 : 0.003)));
+        netProfitTwd = Math.round(gross - fee - tax - costPart);
+        netProfitOrig = netProfitTwd;
+        h.totalCost -= costPart;
+      } else if (isFundItem(h)) {
+        costPart = h.totalCost * ratio;
+        const grossUsd = sp * ss;
+        netProfitOrig = +(grossUsd - costPart).toFixed(2);
+        netProfitTwd = Math.round(netProfitOrig * appSettings.usdTwd);
+        h.totalCost = +(h.totalCost - costPart).toFixed(2);
+      } else {
+        costPart = h.totalCost * ratio;
+        const netUsd = sp * ss - appSettings.usFee;
+        if (h.settleCurrency === 'TWD') {
+          const costTwdPart = Math.round((h.totalCostTwd || 0) * ratio);
+          netProfitTwd = Math.round(netUsd * appSettings.usdTwd - costTwdPart);
+          netProfitOrig = +(netUsd - costPart).toFixed(2);
+          h.totalCostTwd -= costTwdPart;
+          costPart = costTwdPart;
+        } else {
+          netProfitOrig = +(netUsd - costPart).toFixed(2);
+          netProfitTwd = Math.round(netProfitOrig * appSettings.usdTwd);
+        }
+        h.totalCost = +(h.totalCost - (h.totalCost * ratio)).toFixed(2);
+      }
+
+      const roiPct = costPart > 0 ? (netProfitTwd / costPart) * 100 : 0;
+
+      realizedList.unshift({
+        id: 'r-' + Date.now(),
+        date: today,
+        market: h.market,
+        secType: h.secType,
+        settleCurrency: h.settleCurrency,
+        symbol: h.symbol,
+        name: h.name,
+        shares: ss,
+        buyPrice: h.avgPrice,
+        sellPrice: sp,
+        netProfitTwd,
+        netProfitOrig,
+        roiPct,
+        tag: '平倉賣出'
+      });
+
+      h.shares -= ss;
+      if (h.shares <= 0.0001) {
+        holdings.splice(idx, 1);
+      }
+
+      persistData();
+      renderHoldingsView();
+      closeStockModal();
+      showToast(`已平倉賣出 ${h.name} ${h.symbol}，損益已記入紀錄`);
+    }
+
+    // ==================== 新增交易彈窗邏輯 ====================
+    function openAddTradeModal() {
+      atSide = 'BUY';
+      atMarket = 'TW';
+      atCategory = 'STOCK';
+      atUsMode = 'USD_STOCK';
+      atInputMode = 'PRICE';
+
+      const d = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      document.getElementById('at-date').value = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      document.getElementById('at-symbol').value = '';
+      document.getElementById('at-name').value = '';
+      document.getElementById('at-shares').value = '';
+      document.getElementById('at-price').value = '';
+      document.getElementById('at-fee').value = '';
+      document.getElementById('at-fx').value = appSettings.usdTwd;
+      document.getElementById('at-tags').value = '';
+      document.getElementById('at-note').value = '';
+
+      syncAddTradeUI();
+      calcAddTradePreview();
+      document.getElementById('add-trade-modal').classList.remove('hidden');
+    }
+
+    function closeAddTradeModal() {
+      document.getElementById('add-trade-modal').classList.add('hidden');
+    }
+
+    function setAddTradeSide(side) {
+      atSide = side;
+      syncAddTradeUI();
+      calcAddTradePreview();
+    }
+
+    function setAddTradeMarket(mkt) {
+      atMarket = mkt;
+      syncAddTradeUI();
+      calcAddTradePreview();
+    }
+
+    function setAddTradeCategory(cat) {
+      atCategory = cat;
+      syncAddTradeUI();
+      calcAddTradePreview();
+    }
+
+    function setAddTradeUsMode(mode) {
+      atUsMode = mode;
+      syncAddTradeUI();
+      calcAddTradePreview();
+    }
+
+    function setAddTradeInputMode(mode) {
+      atInputMode = mode;
+      syncAddTradeUI();
+      calcAddTradePreview();
+    }
+
+    function syncAddTradeUI() {
+      document.getElementById('at-side-BUY').className = atSide === 'BUY'
+        ? 'px-4 py-1.5 rounded-lg text-xs font-bold bg-white text-stone-900 shadow-xs transition'
+        : 'px-4 py-1.5 rounded-lg text-xs font-semibold text-stone-500 transition';
+      document.getElementById('at-side-SELL').className = atSide === 'SELL'
+        ? 'px-4 py-1.5 rounded-lg text-xs font-bold bg-white text-stone-900 shadow-xs transition'
+        : 'px-4 py-1.5 rounded-lg text-xs font-semibold text-stone-500 transition';
+
+      document.getElementById('at-mkt-TW').className = atMarket === 'TW'
+        ? 'px-4 py-1.5 rounded-lg text-xs font-bold bg-white text-stone-900 shadow-xs transition'
+        : 'px-4 py-1.5 rounded-lg text-xs font-semibold text-stone-500 transition';
+      document.getElementById('at-mkt-US').className = atMarket === 'US'
+        ? 'px-4 py-1.5 rounded-lg text-xs font-bold bg-white text-stone-900 shadow-xs transition'
+        : 'px-4 py-1.5 rounded-lg text-xs font-semibold text-stone-500 transition';
+
+      document.getElementById('at-tw-cat-row').classList.toggle('hidden', atMarket !== 'TW');
+      document.getElementById('at-us-cat-row').classList.toggle('hidden', atMarket !== 'US');
+
+      ['STOCK', 'ETF', 'BOND_ETF', 'DAY'].forEach(c => {
+        const el = document.getElementById('at-cat-' + c);
+        if (el) {
+          el.className = c === atCategory
+            ? 'px-3.5 py-1.5 rounded-full text-xs font-bold border-2 border-[#1E40AF] bg-white text-[#1E40AF] transition'
+            : 'px-3.5 py-1.5 rounded-full text-xs font-semibold border border-stone-200 bg-white text-stone-600 transition';
+        }
+      });
+
+      ['USD_STOCK', 'TWD_SUB', 'USD_FUND'].forEach(m => {
+        const el = document.getElementById('at-usmode-' + m);
+        if (el) {
+          el.className = m === atUsMode
+            ? 'px-3.5 py-1.5 rounded-full text-xs font-bold border-2 border-[#1E40AF] bg-white text-[#1E40AF] transition'
+            : 'px-3.5 py-1.5 rounded-full text-xs font-semibold border border-stone-200 bg-white text-stone-600 transition';
+        }
+      });
+
+      document.getElementById('at-us-fx-wrap').classList.toggle('hidden', !(atMarket === 'US' && atUsMode === 'TWD_SUB'));
+
+      document.getElementById('at-mode-PRICE').className = atInputMode === 'PRICE'
+        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-stone-900 shadow-xs transition'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-500 transition';
+      document.getElementById('at-mode-TOTAL').className = atInputMode === 'TOTAL'
+        ? 'px-3 py-1.5 rounded-lg text-xs font-bold bg-white text-stone-900 shadow-xs transition'
+        : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-stone-500 transition';
+
+      const currPrefix = atMarket === 'TW' ? 'NT$' : (atUsMode === 'TWD_SUB' ? 'NT$' : 'US$');
+      document.getElementById('at-price-label').textContent = atInputMode === 'PRICE'
+        ? `成交單價 (${currPrefix})`
+        : `交割金額 (${currPrefix})`;
+    }
+
+    function calcAddTradePreview() {
+      const sh = parseFloat(document.getElementById('at-shares').value) || 0;
+      const val = parseFloat(document.getElementById('at-price').value) || 0;
+      const customFeeRaw = document.getElementById('at-fee').value.trim();
+      const box = document.getElementById('at-preview-box');
+
+      if (sh <= 0 || val <= 0) {
+        box.textContent = '輸入股數與單價後顯示費稅與金額';
+        return;
+      }
+
+      const isTw = atMarket === 'TW';
+      const isFund = !isTw && atUsMode === 'USD_FUND';
+      const isTwdSub = !isTw && atUsMode === 'TWD_SUB';
+      const prefix = isTw || isTwdSub ? 'NT$' : 'US$';
+      const fmt = n => (isTw || isTwdSub) ? Math.round(n).toLocaleString() : n.toFixed(2);
+
+      const gross = atInputMode === 'PRICE' ? sh * val : val;
+      const unitPrice = atInputMode === 'PRICE' ? val : (val / sh);
+
+      let fee = 0;
+      if (customFeeRaw !== '') {
+        fee = Math.max(0, parseFloat(customFeeRaw) || 0);
+      } else if (isTw) {
+        fee = Math.max(appSettings.twMinFee, Math.floor(gross * 0.001425 * appSettings.twDiscount));
+      } else if (isFund) {
+        fee = 0;
+      } else {
+        fee = appSettings.usFee;
+      }
+
+      let tax = 0;
+      if (isTw && atSide === 'SELL') {
+        const rate = (atCategory === 'ETF' || atCategory === 'BOND_ETF') ? 0.001 : (atCategory === 'DAY' ? 0.0015 : 0.003);
+        tax = Math.floor(gross * rate);
+      }
+
+      const settleAmt = atSide === 'BUY' ? (gross + fee) : (gross - fee - tax);
+      const currTag = isTw ? 'TWD台幣交易' : (isTwdSub ? 'TWD台幣複委託' : (isFund ? 'USD境外基金' : 'USD美金交易'));
+
+      box.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-1 text-stone-700 font-semibold">
+          <span>[${currTag}] 單價 ${prefix}${fmt(unitPrice)} ・ ${sh} ${isFund ? '單位' : '股'}</span>
+          <span class="text-[#1E40AF] font-extrabold">${atSide === 'BUY' ? '應付交割' : '實收交割'} ${prefix}${fmt(settleAmt)}</span>
+        </div>
+        <div class="mt-1 text-[11px] text-stone-400">
+          成交總額 ${prefix}${fmt(gross)} ・ 手續費 ${prefix}${fmt(fee)}${isTw && atSide === 'SELL' ? ` ・ 證交稅 ${prefix}${fmt(tax)}` : ''}
+        </div>
+      `;
+    }
+
+    function submitNewTrade() {
+      const sym = document.getElementById('at-symbol').value.trim().toUpperCase();
+      const name = document.getElementById('at-name').value.trim() || sym;
+      const dateRaw = document.getElementById('at-date').value;
+      const dateStr = dateRaw ? dateRaw.replace(/-/g, '/') : new Date().toLocaleDateString('zh-TW');
+      const sh = parseFloat(document.getElementById('at-shares').value) || 0;
+      const val = parseFloat(document.getElementById('at-price').value) || 0;
+      const customFeeRaw = document.getElementById('at-fee').value.trim();
+      const tags = document.getElementById('at-tags').value.trim();
+      const note = document.getElementById('at-note').value.trim();
+      const tagCombined = [tags, note].filter(Boolean).join(' ・ ') || (atSide === 'BUY' ? '新增建倉' : '平倉賣出');
+
+      if (!sym || sh <= 0 || val <= 0) {
+        return showToast('請填寫代號、股數/單位與金額');
+      }
+
+      const isTw = atMarket === 'TW';
+      const isFund = !isTw && atUsMode === 'USD_FUND';
+      const isTwdSub = !isTw && atUsMode === 'TWD_SUB';
+      const fx = isTwdSub ? (parseFloat(document.getElementById('at-fx').value) || appSettings.usdTwd) : appSettings.usdTwd;
+
+      const gross = atInputMode === 'PRICE' ? sh * val : val;
+      const unitPrice = atInputMode === 'PRICE' ? val : (val / sh);
+
+      let fee = 0;
+      if (customFeeRaw !== '') {
+        fee = Math.max(0, parseFloat(customFeeRaw) || 0);
+      } else if (isTw) {
+        fee = Math.max(appSettings.twMinFee, Math.floor(gross * 0.001425 * appSettings.twDiscount));
+      } else if (isFund) {
+        fee = 0;
+      } else {
+        fee = appSettings.usFee;
+      }
+
+      if (atSide === 'BUY') {
+        const settleCost = gross + fee;
+        const secType = isTw ? atCategory : (isFund ? 'FUND' : 'US_STOCK');
+        const settleCurrency = isTw || isTwdSub ? 'TWD' : 'USD';
+
+        const existing = holdings.find(h => h.symbol === sym && h.market === atMarket);
+        if (existing) {
+          if (isTw) {
+            existing.totalCost += Math.round(settleCost);
+            existing.shares += sh;
+            existing.avgPrice = +(existing.totalCost / existing.shares).toFixed(2);
+            existing.currentPrice = +unitPrice.toFixed(2);
+          } else if (isTwdSub) {
+            existing.totalCostTwd = (existing.totalCostTwd || 0) + Math.round(settleCost);
+            const addUsd = settleCost / fx;
+            existing.totalCost = +(existing.totalCost + addUsd).toFixed(2);
+            existing.shares += sh;
+            existing.avgPrice = +(existing.totalCost / existing.shares).toFixed(2);
+            existing.currentPrice = +(unitPrice / fx).toFixed(2);
+          } else {
+            existing.totalCost = +(existing.totalCost + settleCost).toFixed(2);
+            existing.shares += sh;
+            existing.avgPrice = +(existing.totalCost / existing.shares).toFixed(2);
+            existing.currentPrice = +unitPrice.toFixed(isFund ? 4 : 2);
+          }
+        } else {
+          holdings.unshift({
+            id: 'h-' + Date.now(),
+            market: atMarket,
+            secType,
+            settleCurrency,
+            symbol: sym,
+            name,
+            shares: sh,
+            totalCost: isTw ? Math.round(settleCost) : (isTwdSub ? +(settleCost / fx).toFixed(2) : +settleCost.toFixed(2)),
+            totalCostTwd: isTwdSub ? Math.round(settleCost) : undefined,
+            avgPrice: +unitPrice.toFixed(isFund ? 4 : 2),
+            currentPrice: +unitPrice.toFixed(isFund ? 4 : 2),
+            entryFx: isTwdSub ? fx : appSettings.usdTwd
+          });
+        }
+
+        persistData();
+        closeAddTradeModal();
+        renderHoldingsView();
+        renderRecordsView();
+        showToast(`已新增買進 ${name} ${sym} 並更新持股`);
+      } else {
+        let tax = 0;
+        if (isTw) {
+          const rate = (atCategory === 'ETF' || atCategory === 'BOND_ETF') ? 0.001 : (atCategory === 'DAY' ? 0.0015 : 0.003);
+          tax = Math.floor(gross * rate);
+        }
+        const netProceeds = gross - fee - tax;
+
+        const hIdx = holdings.findIndex(h => h.symbol === sym && h.market === atMarket);
+        let buyPriceRef = unitPrice;
+        let costPart = gross;
+        let netProfitTwd = 0;
+        let netProfitOrig = 0;
+
+        if (hIdx !== -1 && holdings[hIdx].shares >= sh - 0.0001) {
+          const h = holdings[hIdx];
+          const ratio = sh / h.shares;
+          buyPriceRef = h.avgPrice;
+          if (isTw) {
+            costPart = Math.round(h.totalCost * ratio);
+            netProfitTwd = Math.round(netProceeds - costPart);
+            netProfitOrig = netProfitTwd;
+            h.totalCost -= costPart;
+          } else if (isTwdSub) {
+            costPart = Math.round((h.totalCostTwd || 0) * ratio);
+            netProfitTwd = Math.round(netProceeds - costPart);
+            netProfitOrig = +(netProfitTwd / fx).toFixed(2);
+            h.totalCostTwd -= costPart;
+            h.totalCost = +(h.totalCost - (h.totalCost * ratio)).toFixed(2);
+          } else {
+            costPart = h.totalCost * ratio;
+            netProfitOrig = +(netProceeds - costPart).toFixed(2);
+            netProfitTwd = Math.round(netProfitOrig * appSettings.usdTwd);
+            h.totalCost = +(h.totalCost - costPart).toFixed(2);
+          }
+          h.shares -= sh;
+          if (h.shares <= 0.0001) holdings.splice(hIdx, 1);
+        } else {
+          if (isTw) {
+            netProfitTwd = Math.round(netProceeds - gross);
+            netProfitOrig = netProfitTwd;
+          } else if (isTwdSub) {
+            netProfitTwd = Math.round(netProceeds - gross);
+            netProfitOrig = +(netProfitTwd / fx).toFixed(2);
+          } else {
+            netProfitOrig = +(netProceeds - gross).toFixed(2);
+            netProfitTwd = Math.round(netProfitOrig * appSettings.usdTwd);
+          }
+        }
+
+        const roiPct = costPart > 0 ? ((isTw || isTwdSub ? netProfitTwd : netProfitOrig) / costPart) * 100 : 0;
+
+        realizedList.unshift({
+          id: 'r-' + Date.now(),
+          date: dateStr,
+          market: atMarket,
+          secType: isTw ? atCategory : (isFund ? 'FUND' : 'US_STOCK'),
+          settleCurrency: isTw || isTwdSub ? 'TWD' : 'USD',
+          symbol: sym,
+          name,
+          shares: sh,
+          buyPrice: +buyPriceRef.toFixed(isFund ? 4 : 2),
+          sellPrice: +unitPrice.toFixed(isFund ? 4 : 2),
+          netProfitTwd,
+          netProfitOrig,
+          roiPct,
+          tag: tagCombined
+        });
+
+        persistData();
+        closeAddTradeModal();
+        renderHoldingsView();
+        renderRecordsView();
+        showToast(`已記錄 ${name} ${sym} 賣出平倉`);
+      }
+    }
+
+    // ==================== 分頁 1：損益試算器邏輯 ====================
+    function setCalcMarket(mkt) {
+      calcMarket = mkt;
+      document.getElementById('calc-mkt-TW').className = mkt === 'TW'
+        ? 'flex-1 py-2 rounded-xl text-xs font-bold bg-[#1E40AF] text-white transition'
+        : 'flex-1 py-2 rounded-xl text-xs font-semibold text-slate-600 transition';
+      document.getElementById('calc-mkt-US').className = mkt === 'US'
+        ? 'flex-1 py-2 rounded-xl text-xs font-bold bg-[#1E40AF] text-white transition'
+        : 'flex-1 py-2 rounded-xl text-xs font-semibold text-slate-600 transition';
+
+      document.getElementById('c-tw-options').classList.toggle('hidden', mkt !== 'TW');
+      document.getElementById('c-us-options').classList.toggle('hidden', mkt !== 'US');
+      document.getElementById('c-shares').value = mkt === 'TW' ? 1000 : 5;
+      runCalculator();
+    }
+
+    function runCalculator() {
+      const bp = parseFloat(document.getElementById('c-buy').value) || 0;
+      const sp = parseFloat(document.getElementById('c-sell').value) || 0;
+      const sh = parseFloat(document.getElementById('c-shares').value) || 0;
+
+      if (calcMarket === 'TW') {
+        const type = document.getElementById('c-tw-type').value;
+        const taxRate = type === 'ETF' ? 0.001 : (type === 'DAY' ? 0.0015 : 0.003);
+        const rawBuy = bp * sh;
+        const rawSell = sp * sh;
+        const bFee = rawBuy > 0 ? Math.max(appSettings.twMinFee, Math.floor(rawBuy * 0.001425 * appSettings.twDiscount)) : 0;
+        const sFee = rawSell > 0 ? Math.max(appSettings.twMinFee, Math.floor(rawSell * 0.001425 * appSettings.twDiscount)) : 0;
+        const tax = rawSell > 0 ? Math.floor(rawSell * taxRate) : 0;
+
+        const cost = rawBuy + bFee;
+        const proceeds = rawSell - sFee - tax;
+        const profit = rawSell > 0 ? proceeds - cost : 0;
+        const roi = cost > 0 && rawSell > 0 ? (profit / cost) * 100 : 0;
+        const be = sh > 0 && bp > 0 ? (cost / (sh * (1 - 0.001425 * appSettings.twDiscount - taxRate))).toFixed(2) : '-';
+
+        updateCalcUI('NT$', profit, roi, cost, proceeds, bFee, sFee + tax, be, 0);
+      } else {
+        const rawBuy = bp * sh;
+        const rawSell = sp * sh;
+        const bFee = rawBuy > 0 ? appSettings.usFee : 0;
+        const sFee = rawSell > 0 ? appSettings.usFee : 0;
+        const cost = rawBuy + bFee;
+        const proceeds = rawSell - sFee;
+        const profit = rawSell > 0 ? proceeds - cost : 0;
+        const roi = cost > 0 && rawSell > 0 ? (profit / cost) * 100 : 0;
+        const be = sh > 0 && bp > 0 ? ((cost + sFee) / sh).toFixed(2) : '-';
+
+        updateCalcUI('US$', profit, roi, cost, proceeds, bFee, sFee, be, 2);
+      }
+    }
+
+    function updateCalcUI(prefix, profit, roi, cost, proceeds, bFee, sCost, be, dec) {
+      const fmt = n => dec === 0 ? Math.round(n).toLocaleString() : n.toFixed(dec);
+      const pEl = document.getElementById('c-res-profit');
+      const rEl = document.getElementById('c-res-roi');
+
+      pEl.textContent = `${profit >= 0 ? '+' : '-'}${prefix}${fmt(Math.abs(profit))}`;
+      rEl.textContent = `${roi >= 0 ? '+' : ''}${roi.toFixed(2)}%`;
+      pEl.className = `text-2xl font-extrabold tabular-nums ${profit > 0 ? 'text-gain' : (profit < 0 ? 'text-loss' : 'text-slate-900')}`;
+      rEl.className = `text-xs font-bold px-2 py-0.5 rounded-md tabular-nums ${profit > 0 ? 'bg-gain-soft' : (profit < 0 ? 'bg-loss-soft' : 'bg-slate-100 text-slate-600')}`;
+
+      document.getElementById('c-res-cost').textContent = `${prefix}${fmt(cost)}`;
+      document.getElementById('c-res-proceeds').textContent = `${prefix}${fmt(proceeds)}`;
+      document.getElementById('c-res-bfee').textContent = `${prefix}${fmt(bFee)}`;
+      document.getElementById('c-res-scost').textContent = `${prefix}${fmt(sCost)}`;
+      document.getElementById('c-res-be').textContent = be;
+    }
+
+    function addFromCalcToHoldings() {
+      const sym = document.getElementById('c-symbol').value.trim().toUpperCase();
+      const name = document.getElementById('c-name').value.trim() || sym;
+      const bp = parseFloat(document.getElementById('c-buy').value) || 0;
+      const sp = parseFloat(document.getElementById('c-sell').value) || bp;
+      const sh = parseFloat(document.getElementById('c-shares').value) || 0;
+
+      if (!sym || bp <= 0 || sh <= 0) return showToast('請輸入股票代號、買入單價與股數');
+
+      if (calcMarket === 'TW') {
+        const type = document.getElementById('c-tw-type').value;
+        const bFee = Math.max(appSettings.twMinFee, Math.floor(bp * sh * 0.001425 * appSettings.twDiscount));
+        holdings.unshift({
+          id: 'h-' + Date.now(),
+          market: 'TW',
+          secType: type === 'ETF' ? 'ETF' : (type === 'DAY' ? 'DAY' : 'STOCK'),
+          settleCurrency: 'TWD',
+          symbol: sym,
+          name,
+          shares: sh,
+          totalCost: Math.round(bp * sh + bFee),
+          avgPrice: bp,
+          currentPrice: sp,
+          entryFx: 1
+        });
+      } else {
+        const settle = document.getElementById('c-us-settle').value;
+        const fx = parseFloat(document.getElementById('c-us-fx').value) || appSettings.usdTwd;
+        const costUsd = +(bp * sh + appSettings.usFee).toFixed(2);
+        holdings.unshift({
+          id: 'h-' + Date.now(),
+          market: 'US',
+          secType: 'US_STOCK',
+          settleCurrency: settle,
+          symbol: sym,
+          name,
+          shares: sh,
+          totalCost: costUsd,
+          totalCostTwd: settle === 'TWD' ? Math.round(costUsd * fx) : undefined,
+          avgPrice: bp,
+          currentPrice: sp,
+          entryFx: fx
+        });
+      }
+
+      persistData();
+      switchMainTab('holdings');
+      showToast(`已將 ${name} ${sym} 加入持股總覽`);
+    }
+
+    function addFromCalcToRealized() {
+      const sym = document.getElementById('c-symbol').value.trim().toUpperCase();
+      const name = document.getElementById('c-name').value.trim() || sym;
+      const bp = parseFloat(document.getElementById('c-buy').value) || 0;
+      const sp = parseFloat(document.getElementById('c-sell').value) || 0;
+      const sh = parseFloat(document.getElementById('c-shares').value) || 0;
+      const tag = document.getElementById('c-tag').value.trim() || '波段操作';
+
+      if (!sym || bp <= 0 || sp <= 0 || sh <= 0) return showToast('請完整輸入買入價、賣出價與股數');
+
+      let netTwd = 0, netOrig = 0, roi = 0;
+      if (calcMarket === 'TW') {
+        const type = document.getElementById('c-tw-type').value;
+        const taxRate = type === 'ETF' ? 0.001 : (type === 'DAY' ? 0.0015 : 0.003);
+        const bFee = Math.max(appSettings.twMinFee, Math.floor(bp * sh * 0.001425 * appSettings.twDiscount));
+        const sFee = Math.max(appSettings.twMinFee, Math.floor(sp * sh * 0.001425 * appSettings.twDiscount));
+        const tax = Math.floor(sp * sh * taxRate);
+        const cost = bp * sh + bFee;
+        netTwd = Math.round((sp * sh - sFee - tax) - cost);
+        netOrig = netTwd;
+        roi = (netTwd / cost) * 100;
+      } else {
+        const fx = parseFloat(document.getElementById('c-us-fx').value) || appSettings.usdTwd;
+        const cost = bp * sh + appSettings.usFee;
+        netOrig = +((sp * sh - appSettings.usFee) - cost).toFixed(2);
+        netTwd = Math.round(netOrig * fx);
+        roi = (netOrig / cost) * 100;
+      }
+
+      realizedList.unshift({
+        id: 'r-' + Date.now(),
+        date: new Date().toLocaleDateString('zh-TW'),
+        market: calcMarket,
+        settleCurrency: calcMarket === 'TW' ? 'TWD' : document.getElementById('c-us-settle').value,
+        symbol: sym,
+        name,
+        shares: sh,
+        buyPrice: bp,
+        sellPrice: sp,
+        netProfitTwd: netTwd,
+        netProfitOrig: netOrig,
+        roiPct: roi,
+        tag
+      });
+
+      persistData();
+      switchMainTab('records');
+      showToast(`已新增 ${name} ${sym} 已實現交易紀錄`);
+    }
+
+    // ==================== 分頁 3：交易紀錄渲染 ====================
+    function setRecordFilter(f) {
+      recordFilter = f;
+      document.getElementById('rec-tab-REALIZED').className = f === 'REALIZED'
+        ? 'px-4 py-1.5 rounded-full text-xs font-semibold border border-[#1E40AF] bg-blue-50/70 text-[#1E40AF]'
+        : 'px-4 py-1.5 rounded-full text-xs font-medium border border-slate-200 bg-white text-slate-600';
+      document.getElementById('rec-tab-HOLDING').className = f === 'HOLDING'
+        ? 'px-4 py-1.5 rounded-full text-xs font-semibold border border-[#1E40AF] bg-blue-50/70 text-[#1E40AF]'
+        : 'px-4 py-1.5 rounded-full text-xs font-medium border border-slate-200 bg-white text-slate-600';
+      renderRecordsView();
+    }
+
+    function getTradeCurrencyLabel(market, settleCurrency, secType) {
+      if (market === 'TW') return 'TWD台幣交易';
+      if (secType === 'FUND') return 'USD境外基金';
+      if (settleCurrency === 'TWD') return 'TWD台幣複委託';
+      return 'USD美金交易';
+    }
+
+    function renderRecordsView() {
+      const totalRealizedTwd = realizedList.reduce((acc, r) => acc + r.netProfitTwd, 0);
+      const badge = document.getElementById('realized-total-badge');
+      badge.textContent = `已實現 ${totalRealizedTwd >= 0 ? '+' : '-'}NT$${Math.abs(totalRealizedTwd).toLocaleString()}`;
+      badge.className = `text-[11px] font-bold px-2 py-1 rounded-full tabular-nums ${totalRealizedTwd >= 0 ? 'bg-gain-soft' : 'bg-loss-soft'}`;
+
+      document.getElementById('count-realized').textContent = realizedList.length;
+      document.getElementById('count-holding').textContent = holdings.length;
+
+      const box = document.getElementById('records-container');
+      if (recordFilter === 'REALIZED') {
+        if (realizedList.length === 0) {
+          box.innerHTML = `<div class="app-card p-6 text-center text-xs text-slate-400">目前無已實現交易紀錄</div>`;
+          return;
+        }
+        box.innerHTML = realizedList.map(r => {
+          const isGain = r.netProfitTwd >= 0;
+          const currTip = getTradeCurrencyLabel(r.market, r.settleCurrency, r.secType);
+          return `
+            <div onclick="openRecordModal('${r.id}')" class="app-card px-4 py-3.5 active:scale-[0.99] transition cursor-pointer">
+              <div class="flex justify-between items-baseline">
+                <div class="text-sm font-bold text-slate-900">${r.name} <span class="text-xs font-medium text-slate-400">${r.symbol}</span></div>
+                <div class="text-sm font-extrabold tabular-nums ${isGain ? 'text-gain' : 'text-loss'}">
+                  ${isGain ? '+' : '-'}NT$${Math.abs(r.netProfitTwd).toLocaleString()}
+                </div>
+              </div>
+              <div class="flex justify-between items-center mt-1.5 text-xs text-slate-500 tabular-nums">
+                <span><span class="inline-block px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 font-semibold mr-1">${currTip}</span>${r.date} ・ ${r.shares}股 (${r.buyPrice} → ${r.sellPrice})</span>
+                <span class="font-bold ${isGain ? 'text-gain' : 'text-loss'}">${isGain ? '+' : ''}${r.roiPct.toFixed(2)}%</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        if (holdings.length === 0) {
+          box.innerHTML = `<div class="app-card p-6 text-center text-xs text-slate-400">目前無持有中部位</div>`;
+          return;
+        }
+        box.innerHTML = holdings.map(h => {
+          const unit = h.market === 'TW' ? 'NT$' : 'US$';
+          const currTip = getTradeCurrencyLabel(h.market, h.settleCurrency, h.secType);
+          const qtyUnit = isFundItem(h) ? '單位' : '股';
+          const costDisplay = h.settleCurrency === 'TWD' && h.market === 'US'
+            ? `NT$${(h.totalCostTwd || 0).toLocaleString()}`
+            : `${unit}${h.totalCost.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+          return `
+            <div onclick="openStockModal('${h.id}')" class="app-card px-4 py-3.5 active:scale-[0.99] transition cursor-pointer">
+              <div class="flex justify-between items-baseline">
+                <div class="text-sm font-bold text-slate-900">${h.name} <span class="text-xs font-medium text-slate-400">${h.symbol}</span></div>
+                <span class="text-xs font-bold text-slate-700 tabular-nums">成本 ${costDisplay}</span>
+              </div>
+              <div class="flex justify-between items-center mt-1.5 text-xs text-slate-500 tabular-nums">
+                <span><span class="inline-block px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 font-semibold mr-1">${currTip}</span>持有 ${h.shares.toLocaleString('en-US', { maximumFractionDigits: 3 })} ${qtyUnit} ・ 均價 ${h.avgPrice.toFixed(2)}</span>
+                <span class="text-blue-600 font-semibold">管理 / 刪除 ›</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // ==================== 紀錄抽屜：查看明細與刪除已實現交易紀錄 ====================
+    function resetDeleteRecordButton() {
+      confirmDeleteRecordArmed = false;
+      clearTimeout(window._delRecordTimer);
+      const btn = document.getElementById('btn-delete-record');
+      if (btn) {
+        btn.textContent = '🗑 刪除此筆交易紀錄';
+        btn.className = 'w-full py-3 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-sm font-bold transition';
+      }
+    }
+
+    function openRecordModal(id) {
+      const r = realizedList.find(x => x.id === id);
+      if (!r) return;
+      activeRecordId = id;
+      resetDeleteRecordButton();
+
+      const currTip = getTradeCurrencyLabel(r.market, r.settleCurrency, r.secType);
+      const isGain = r.netProfitTwd >= 0;
+      document.getElementById('rec-modal-title').textContent = `${r.name} ${r.symbol}`;
+      document.getElementById('rec-modal-badge').textContent = currTip;
+      document.getElementById('rec-modal-sub').textContent = `${r.date} ・ ${r.shares} 股`;
+
+      document.getElementById('rec-modal-detail').innerHTML = `
+        <div class="flex justify-between"><span>買入 → 賣出均價</span><strong class="text-slate-900">${r.buyPrice} → ${r.sellPrice}</strong></div>
+        <div class="flex justify-between"><span>已實現淨損益</span><strong class="${isGain ? 'text-gain' : 'text-loss'}">${isGain ? '+' : '-'}NT$${Math.abs(r.netProfitTwd).toLocaleString()} (${isGain ? '+' : ''}${r.roiPct.toFixed(2)}%)</strong></div>
+        ${r.tag ? `<div class="flex justify-between"><span>標籤 / 備註</span><span class="text-slate-700">${r.tag}</span></div>` : ''}
+      `;
+
+      document.getElementById('record-modal').classList.remove('hidden');
+    }
+
+    function closeRecordModal() {
+      document.getElementById('record-modal').classList.add('hidden');
+      activeRecordId = null;
+      resetDeleteRecordButton();
+    }
+
+    function handleDeleteRecordClick() {
+      if (!activeRecordId) return;
+      const btn = document.getElementById('btn-delete-record');
+      if (!confirmDeleteRecordArmed) {
+        confirmDeleteRecordArmed = true;
+        btn.textContent = '⚠ 再次點擊確認刪除此紀錄';
+        btn.className = 'w-full py-3 rounded-xl bg-red-600 text-white text-sm font-extrabold transition';
+        window._delRecordTimer = setTimeout(() => resetDeleteRecordButton(), 3200);
+        return;
+      }
+
+      const idx = realizedList.findIndex(x => x.id === activeRecordId);
+      if (idx !== -1) {
+        const removed = realizedList[idx];
+        realizedList.splice(idx, 1);
+        persistData();
+        closeRecordModal();
+        renderRecordsView();
+        renderStatsView();
+        showToast(`已刪除交易紀錄 ${removed.name} ${removed.symbol}`);
+      }
+    }
+
+    // ==================== 分頁 4：統計分析渲染 ====================
+    function renderStatsView() {
+      const realizedTwd = realizedList.reduce((acc, r) => acc + r.netProfitTwd, 0);
+      let unrealizedTwd = 0;
+      let totalCostTwd = 0;
+      let twUnreal = 0;
+      let usUsdUnreal = 0;
+      let tslaTwdUnreal = 0;
+      let fundUsdUnreal = 0;
+
+      holdings.forEach(h => {
+        const m = calcHoldingMetrics(h);
+        unrealizedTwd += m.unrealizedTwd;
+        totalCostTwd += m.costTwd;
+        if (h.market === 'TW') twUnreal += m.unrealizedTwd;
+        else if (isFundItem(h)) fundUsdUnreal += m.unrealizedOrig;
+        else if (h.settleCurrency === 'USD') usUsdUnreal += m.unrealizedOrig;
+        else tslaTwdUnreal += m.unrealizedTwd;
+      });
+
+      const twRealized = realizedList.filter(r => r.market === 'TW').reduce((a, b) => a + b.netProfitTwd, 0);
+      const tslaRealized = realizedList.filter(r => r.market === 'US' && r.settleCurrency === 'TWD').reduce((a, b) => a + b.netProfitTwd, 0);
+      const usUsdRealized = realizedList.filter(r => r.market === 'US' && !isFundItem(r) && r.settleCurrency === 'USD').reduce((a, b) => a + b.netProfitOrig, 0);
+
+      const grandTotal = realizedTwd + unrealizedTwd;
+      const gEl = document.getElementById('stat-grand-profit');
+      gEl.textContent = `${grandTotal >= 0 ? '+' : '-'}NT$${Math.abs(grandTotal).toLocaleString()}`;
+      gEl.className = `text-[28px] font-extrabold tabular-nums ${grandTotal >= 0 ? 'text-gain' : 'text-loss'}`;
+
+      const rEl = document.getElementById('stat-realized');
+      rEl.textContent = `${realizedTwd >= 0 ? '+' : '-'}NT$${Math.abs(realizedTwd).toLocaleString()}`;
+      rEl.className = `text-base font-bold tabular-nums mt-0.5 ${realizedTwd >= 0 ? 'text-gain' : 'text-loss'}`;
+
+      const uEl = document.getElementById('stat-unrealized');
+      uEl.textContent = `${unrealizedTwd >= 0 ? '+' : '-'}NT$${Math.abs(unrealizedTwd).toLocaleString()}`;
+      uEl.className = `text-base font-bold tabular-nums mt-0.5 ${unrealizedTwd >= 0 ? 'text-gain' : 'text-loss'}`;
+
+      const twTotal = twRealized + twUnreal;
+      const usUsdTotal = usUsdRealized + usUsdUnreal;
+      const tslaTotal = tslaRealized + tslaTwdUnreal;
+
+      document.getElementById('stat-tw-total').textContent = `${twTotal >= 0 ? '+' : '-'}NT$${Math.abs(twTotal).toLocaleString()}`;
+      document.getElementById('stat-tw-total').className = `font-bold tabular-nums ${twTotal >= 0 ? 'text-gain' : 'text-loss'}`;
+
+      document.getElementById('stat-us-usd-total').textContent = `${usUsdTotal >= 0 ? '+' : '-'}US$${Math.abs(usUsdTotal).toFixed(2)}`;
+      document.getElementById('stat-us-usd-total').className = `font-bold tabular-nums ${usUsdTotal >= 0 ? 'text-gain' : 'text-loss'}`;
+
+      document.getElementById('stat-us-twd-total').textContent = `${tslaTotal >= 0 ? '+' : '-'}NT$${Math.abs(tslaTotal).toLocaleString()}`;
+      document.getElementById('stat-us-twd-total').className = `font-bold tabular-nums ${tslaTotal >= 0 ? 'text-gain' : 'text-loss'}`;
+
+      document.getElementById('stat-fund-total').textContent = `${fundUsdUnreal >= 0 ? '+' : '-'}US$${Math.abs(fundUsdUnreal).toFixed(2)}`;
+      document.getElementById('stat-fund-total').className = `font-bold tabular-nums ${fundUsdUnreal >= 0 ? 'text-gain' : 'text-loss'}`;
+
+      const wins = realizedList.filter(r => r.netProfitTwd > 0).length;
+      const totalTrades = realizedList.length;
+      document.getElementById('stat-win-rate').textContent = totalTrades > 0 ? `${Math.round((wins / totalTrades) * 100)}%` : '0%';
+      document.getElementById('stat-win-sub').textContent = `${wins} 勝 ${totalTrades - wins} 敗`;
+      document.getElementById('stat-total-cost').textContent = `NT$${totalCostTwd.toLocaleString()}`;
+      document.getElementById('stat-holdings-count').textContent = `${holdings.length} 檔持倉`;
+    }
+
+    // ==================== 分頁 5：設定與備份 ====================
+    function loadSettingsForm() {
+      document.getElementById('set-fx').value = appSettings.usdTwd;
+      document.getElementById('set-tw-disc').value = appSettings.twDiscount;
+      document.getElementById('set-tw-min').value = appSettings.twMinFee;
+      document.getElementById('set-us-fee').value = appSettings.usFee;
+    }
+
+    function saveAppSettings() {
+      appSettings.usdTwd = parseFloat(document.getElementById('set-fx').value) || 32.966;
+      appSettings.twDiscount = parseFloat(document.getElementById('set-tw-disc').value) || 1.0;
+      appSettings.twMinFee = parseFloat(document.getElementById('set-tw-min').value) || 20;
+      appSettings.usFee = parseFloat(document.getElementById('set-us-fee').value) || 0;
+      persistData();
+      renderHoldingsView();
+      showToast('設定已儲存並更新全表');
+    }
+
+    function exportBackupJSON() {
+      const payload = { appSettings, holdings, realizedList, exportedAt: new Date().toISOString() };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `台美股帳本備份_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      showToast('已匯出 JSON 備份檔');
+    }
+
+    function importBackupJSON(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          if (data.holdings) holdings = data.holdings;
+          if (data.realizedList) realizedList = data.realizedList;
+          if (data.appSettings) appSettings = data.appSettings;
+          persistData();
+          loadSettingsForm();
+          switchMainTab('holdings');
+          showToast('備份資料還原成功！');
+        } catch {
+          showToast('檔案格式錯誤，無法還原');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function exportBackupCSV() {
+      let csv = '\uFEFF市場,交割幣別,代號,名稱,持有股數/單位,平均成本價,最新現價/淨值,未實現損益(TWD)\n';
+      holdings.forEach(h => {
+        const m = calcHoldingMetrics(h);
+        csv += `${h.market},${h.settleCurrency},${h.symbol},"${h.name}",${h.shares},${h.avgPrice},${h.currentPrice},${m.unrealizedTwd}\n`;
+      });
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `台美股持倉報表_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      showToast('已匯出 CSV 報表');
+    }
+
+    function confirmResetDefault() {
+      appSettings = { ...DEFAULT_SETTINGS };
+      holdings = JSON.parse(JSON.stringify(DEFAULT_HOLDINGS));
+      realizedList = JSON.parse(JSON.stringify(DEFAULT_REALIZED));
+      persistData();
+      loadSettingsForm();
+      switchMainTab('holdings');
+      showToast('已還原為初始真實帳本');
+    }
+
+    // ==================== 底部 5 分頁切換導覽 ====================
+    function switchMainTab(tab) {
+      ['holdings', 'calc', 'records', 'stats', 'settings'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+        const navBtn = document.getElementById('nav-' + t);
+        navBtn.className = t === tab
+          ? 'flex flex-col items-center justify-center gap-0.5 text-[#1D4ED8] transition'
+          : 'flex flex-col items-center justify-center gap-0.5 text-slate-400 transition';
+      });
+
+      if (tab === 'holdings') renderHoldingsView();
+      if (tab === 'records') renderRecordsView();
+      if (tab === 'stats') renderStatsView();
+      if (tab === 'settings') loadSettingsForm();
+    }
+
+    // 初始化啟動
+    window.addEventListener('DOMContentLoaded', () => {
+      renderHoldingsView();
+      loadSettingsForm();
+    });
+  </script>
+</body>
+</html>
